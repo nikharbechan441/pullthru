@@ -10,6 +10,7 @@
   },
   "vars": {
     "NEXT_PUBLIC_APP_URL": "https://pullthru.co.za",
+    "NEXT_PUBLIC_PLAY_STORE_LIVE": "true",
     "NEXT_PUBLIC_SUPABASE_URL": "https://duivmeontxswzkqlmfhq.supabase.co",
     "NEXT_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_qFdnmrmGFs7GIqGL2rzuFw_H4mnh0Rk",
     "NEXT_PUBLIC_YOCO_PUBLIC_KEY": "pk_live_687a95a3gVZowgR22634",

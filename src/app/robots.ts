@@ -11,6 +11,7 @@ const ALLOWED_PUBLIC_PATHS = [
   "/group-gift-pot",
   "/5-a-side-and-padel",
   "/help",
+  "/privacy",
   "/terms",
   "/llms.txt",
   "/llms-full.txt",
@@ -35,9 +36,13 @@ export default function robots(): MetadataRoute.Robots {
       },
       {
         userAgent: [
+          "Googlebot",
+          "bingbot",
+          "WhatsApp",
           "OAI-SearchBot",
           "ChatGPT-User",
           "GPTBot",
+          "Claude-SearchBot",
           "ClaudeBot",
           "Claude-Web",
           "anthropic-ai",

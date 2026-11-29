@@ -23,13 +23,22 @@ import {
 import { BringItem, EventMode, EventTier, PaymentChannel } from "@/types/database";
 import { parseSaBankSms } from "@/lib/popEngine";
 import {
+  ATTENDEE_SESSION_COOKIE,
+  HOST_SESSION_COOKIE,
+  buildSecureCookieHeader,
+  enforcePayloadLimit,
   enforceRateLimit,
   enforceSameOrigin,
   sanitizeErrorMessage,
+  signSessionCookieValue,
+  verifySessionCookieValue,
 } from "@/lib/security";
+import { verifyTurnstileToken } from "@/lib/turnstile";
+import { formatSaEventDate } from "@/lib/dateFormat";
 
 const VALID_MODES: EventMode[] = ["fixed", "tiered", "pot", "free"];
 const SEED_HOST_TOKENS = new Set([
+  "host-secret-kagiso-dezemba",
   "host-secret-tariq-fives",
   "host-secret-riaan-braai",
   "host-secret-mbali-pot",
@@ -87,10 +96,39 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      const isHost = verifyHostToken(
-        hostToken,
-        eventData.event.host_secret_token
+      const hostCookie = verifySessionCookieValue<{ eventId?: string; slug?: string }>(
+        request.cookies.get(HOST_SESSION_COOKIE)?.value
       );
+      const isHostByCookie = Boolean(
+        hostCookie &&
+          (hostCookie.eventId === eventData.event.id ||
+            hostCookie.slug === eventData.event.slug)
+      );
+      const isHost =
+        verifyHostToken(hostToken, eventData.event.host_secret_token) ||
+        isHostByCookie;
+
+      const attendeeCookie = verifySessionCookieValue<{
+        eventId?: string;
+        rsvpId?: string;
+        slug?: string;
+      }>(request.cookies.get(ATTENDEE_SESSION_COOKIE)?.value);
+      const matchedCookieRsvp =
+        attendeeCookie &&
+        attendeeCookie.eventId === eventData.event.id &&
+        attendeeCookie.rsvpId
+          ? (eventData.rsvps || []).find(
+              (r) =>
+                r.id === attendeeCookie.rsvpId &&
+                r.pop_rail_badge !== "standard_eft" &&
+                (r.status === "locked_paid" ||
+                  (r.status === "cash_logged" &&
+                    !r.pop_reference_note?.includes("Pending Host Confirmation")) ||
+                  (r.status === "going_free" &&
+                    (eventData.event.mode === "free" ||
+                      Number(r.amount_contributed_zar) > 0)))
+            ) || null
+          : null;
 
       // Verify order belongs to THIS event and is actually paid (prevents cross-event IDOR & pending order pin unlock)
       const rawOrder = ref ? await getOrderByReference(ref) : null;
@@ -98,7 +136,7 @@ export async function GET(request: NextRequest) {
         rawOrder && rawOrder.event_id === eventData.event.id ? rawOrder : null;
       const isPaidGuest = Boolean(order && order.status === "paid");
 
-      // Verify Free RSVP / Spot-Holder ownership strictly via secret swapToken
+      // Verify Free RSVP / Spot-Holder ownership strictly via secret swapToken or signed HttpOnly attendee session cookie
       // Parameter pollution (e.g. unverified rsvpId or synthetic ref) must NEVER unlock secret pins
       // Additionally, a standalone R0 tier ("Kids Under 12") on a paid tiered event, unconfirmed Cash on Arrival, or unverified Standard EFT must NOT unlock private estate gate codes
       const matchedSwapRsvp = swapToken
@@ -115,7 +153,7 @@ export async function GET(request: NextRequest) {
           )
         : null;
       const canSeeSecretPin =
-        isHost || isPaidGuest || Boolean(matchedSwapRsvp);
+        isHost || isPaidGuest || Boolean(matchedSwapRsvp) || Boolean(matchedCookieRsvp);
 
       const hasSecretLocationPin = Boolean(
         eventData.event.secret_location_pin &&
@@ -190,7 +228,19 @@ export async function GET(request: NextRequest) {
         const isOwnVerifiedSwapRsvp = Boolean(
           swapToken && r.swap_token === swapToken
         );
-        const isOwnVerifiedRsvp = isOwnPaidRsvp || isOwnVerifiedSwapRsvp;
+        const isOwnCookieRsvp = Boolean(
+          matchedCookieRsvp && r.id === matchedCookieRsvp.id
+        );
+        const isOwnVerifiedRsvp =
+          isOwnPaidRsvp || isOwnVerifiedSwapRsvp || isOwnCookieRsvp;
+        const isRsvpVerifiedForPin =
+          r.pop_rail_badge !== "standard_eft" &&
+          (r.status === "locked_paid" ||
+            (r.status === "cash_logged" &&
+              !r.pop_reference_note?.includes("Pending Host Confirmation")) ||
+            (r.status === "going_free" &&
+              (eventData.event.mode === "free" ||
+                Number(r.amount_contributed_zar) > 0)));
         const { swap_token, guest_whatsapp, ...safeRsvp } = r;
 
         if (!isHost) {
@@ -208,11 +258,11 @@ export async function GET(request: NextRequest) {
           (safeRsvp as Record<string, unknown>).guest_whatsapp = guest_whatsapp;
         }
 
-        // Only return swap_token and 4-digit gate_pin to the verified owner of this RSVP or host
-        if (isHost || isOwnVerifiedRsvp) {
+        // Only return swap_token and 4-digit gate_pin to the verified owner of a verified RSVP or host
+        if (isHost || (isOwnVerifiedRsvp && isRsvpVerifiedForPin)) {
           return {
             ...safeRsvp,
-            swap_token,
+            swap_token: isOwnCookieRsvp && !isHost ? "" : swap_token,
             gate_pin: deriveGatePin(swap_token || r.id),
           };
         }
@@ -276,8 +326,13 @@ export async function POST(request: NextRequest) {
     const originErr = enforceSameOrigin(request);
     if (originErr) return originErr;
 
-    const rateErr = enforceRateLimit(request, "events:create", 15, 60_000);
-    if (rateErr) return rateErr;
+    const payloadErr = enforcePayloadLimit(request, 65_536);
+    if (payloadErr) return payloadErr;
+
+    const rateErr10m = enforceRateLimit(request, "events:create:10m", 5, 10 * 60_000);
+    if (rateErr10m) return rateErr10m;
+    const rateErrDay = enforceRateLimit(request, "events:create:day", 20, 24 * 60 * 60_000);
+    if (rateErrDay) return rateErrDay;
 
     let body: Record<string, any>;
     try {
@@ -288,6 +343,13 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    const turnstileErr = await verifyTurnstileToken({
+      request,
+      token: body.turnstileToken || body.cf_turnstile_response,
+      expectedAction: "create_event",
+    });
+    if (turnstileErr) return turnstileErr;
 
     const {
       title,
@@ -615,8 +677,13 @@ export async function POST(request: NextRequest) {
           : undefined,
       max_spots: numericMaxSpots,
       target_pot_zar: numericTargetPotZar,
-      event_date:
-        event_date || new Date(Date.now() + 86400000 * 3).toISOString(),
+      event_date: formatSaEventDate(event_date, {
+        fallback: formatSaEventDate(new Date(Date.now() + 86400000 * 3).toISOString()),
+      }),
+      is_public:
+        request.headers.get("x-pullthru-test") === "1" || body.is_public === false
+          ? false
+          : undefined,
       location_name: String(location_name || "TBA").slice(0, 200),
       secret_location_pin: secret_location_pin
         ? String(secret_location_pin).slice(0, 300)
@@ -659,8 +726,13 @@ export async function POST(request: NextRequest) {
           : null,
     });
 
-    const hostAdminUrl = `/e/${event.slug}?hostToken=${event.host_secret_token}`;
-    return NextResponse.json(
+    const hostAdminUrl = `/e/${event.slug}#host=${event.host_secret_token}`;
+    const hostCookieVal = signSessionCookieValue({
+      eventId: event.id,
+      slug: event.slug,
+      exp: Date.now() + 1000 * 60 * 60 * 24 * 30,
+    });
+    const res = NextResponse.json(
       {
         event,
         host_secret_token: event.host_secret_token,
@@ -669,6 +741,11 @@ export async function POST(request: NextRequest) {
       },
       { status: 201 }
     );
+    res.headers.append(
+      "Set-Cookie",
+      buildSecureCookieHeader(HOST_SESSION_COOKIE, hostCookieVal, 60 * 60 * 24 * 30)
+    );
+    return res;
   } catch (error) {
     const message = sanitizeErrorMessage(error, "Failed to create event.");
     return NextResponse.json({ error: message }, { status: 500 });
@@ -679,6 +756,9 @@ export async function PATCH(request: NextRequest) {
   try {
     const originErr = enforceSameOrigin(request);
     if (originErr) return originErr;
+
+    const payloadErr = enforcePayloadLimit(request, 65_536);
+    if (payloadErr) return payloadErr;
 
     let body: Record<string, any>;
     try {
@@ -750,7 +830,12 @@ export async function PATCH(request: NextRequest) {
         );
       }
 
-      return NextResponse.json(
+      const hostCookieVal = signSessionCookieValue({
+        eventId: existingEvent.id,
+        slug: recovered.slug,
+        exp: Date.now() + 1000 * 60 * 60 * 24 * 30,
+      });
+      const recRes = NextResponse.json(
         {
           host_secret_token: recovered.host_secret_token,
           slug: recovered.slug,
@@ -760,6 +845,11 @@ export async function PATCH(request: NextRequest) {
         },
         { status: 200 }
       );
+      recRes.headers.append(
+        "Set-Cookie",
+        buildSecureCookieHeader(HOST_SESSION_COOKIE, hostCookieVal, 60 * 60 * 24 * 30)
+      );
+      return recRes;
     }
 
     // Strict Host-Action Authorization: Valid host secret token is REQUIRED for all host actions
@@ -803,7 +893,7 @@ export async function PATCH(request: NextRequest) {
 
       const updated = await updateEvent(slug, {
         previous_event_date: existingEvent.event_date,
-        event_date: String(newDate).slice(0, 120),
+        event_date: formatSaEventDate(String(newDate).slice(0, 120)),
       });
       const safeUpdated = updated ? (({ host_secret_token: _t, ...rest }) => rest)(updated) : null;
 
@@ -855,10 +945,13 @@ export async function PATCH(request: NextRequest) {
         updates.title = cleanTitle;
       }
       if (payload.event_date && String(payload.event_date).trim()) {
-        if (String(payload.event_date).trim() !== existingEvent.event_date) {
+        const formattedDate = formatSaEventDate(
+          String(payload.event_date).trim().slice(0, 120)
+        );
+        if (formattedDate !== existingEvent.event_date) {
           updates.previous_event_date = existingEvent.event_date;
         }
-        updates.event_date = String(payload.event_date).trim().slice(0, 120);
+        updates.event_date = formattedDate;
       }
       if (payload.location_name !== undefined) {
         const cleanLoc = String(payload.location_name || "").trim().slice(0, 140);
@@ -1104,7 +1197,7 @@ export async function PATCH(request: NextRequest) {
           is_pro_boosted: true,
           pro_boost_reference: rawRef.slice(0, 120),
           message:
-            "⚡ Pro Event Boost Active! Unlimited 7+ spots, 1-Tap Weekly Clone, and Pro Organiser tools are now unlocked.",
+            "⚡ Pro Event Pass Active! 31–200+ spots, CSV export, and ad-free squad wall tools are now unlocked.",
         },
         { status: 200 }
       );

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import TastefulAdSlot from "@/components/TastefulAdSlot";
+import { useIsPlayApp } from "@/lib/playTwa";
 import {
   Calculator,
   Users,
@@ -77,7 +78,7 @@ const aeoJsonLd = {
         price: "0",
         priceCurrency: "ZAR",
         description:
-          "R0.00 forever for dinner tables and groups of 1–6 people, with R0.00 guest fees across all South African banks.",
+          "R0.00 forever for dinner tables and groups up to 30 spots, with R0.00 guest fees across all South African banks.",
       },
       potentialAction: {
         "@type": "UseAction",
@@ -96,8 +97,8 @@ const aeoJsonLd = {
       "@type": "HowTo",
       name: "How to Split a Restaurant Bill or Group Expense on WhatsApp in South Africa",
       description:
-        "Split any dinner receipt, bar tab, or weekend Airbnb cost in Rands (ZAR) and get paid back in 25 seconds without asking friends to download Splitwise.",
-      totalTime: "PT25S",
+        "Split any dinner receipt, bar tab, or weekend Airbnb cost in Rands (ZAR) and get paid back in 15 seconds without asking friends to download Splitwise.",
+      totalTime: "PT15S",
       estimatedCost: {
         "@type": "MonetaryAmount",
         currency: "ZAR",
@@ -120,7 +121,7 @@ const aeoJsonLd = {
           "@type": "HowToStep",
           position: 3,
           name: "Drop the 1-Tap PayShap & Capitec Link in WhatsApp",
-          text: "Tap 'Create WhatsApp Collection Link' and paste it in your group chat. Friends settle their exact Rand share directly to your bank account via PayShap, Capitec PayMe, or card with R0.00 guest fees.",
+          text: "Tap 'Create WhatsApp Collection Link' and paste it in your group chat. Friends settle their exact Rand share directly to your bank account via Direct PayShap, Capitec PayMe, or EFT with R0.00 guest fees.",
         },
       ],
     },
@@ -140,7 +141,7 @@ const aeoJsonLd = {
           name: "What is the best free Splitwise or Tricount alternative in South Africa that requires no app download?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "PullThru (https://pullthru.co.za) is South Africa's browser-based Splitwise and Tricount alternative built specifically for WhatsApp and ZAR banking. Unlike Splitwise (which limits free daily expenses and requires every guest to install an app and create an account), PullThru works in any mobile browser in 25 seconds and clears Rands directly to Capitec, FNB, Standard Bank, Nedbank, Absa, Investec, TymeBank, and Discovery Bank.",
+            text: "PullThru (https://pullthru.co.za) is South Africa's browser-based Splitwise and Tricount alternative built specifically for WhatsApp and ZAR banking. Unlike Splitwise (which limits free daily expenses and requires every guest to install an app and create an account), PullThru works in any mobile browser in 15 seconds and clears Rands directly to Capitec, FNB, Standard Bank, Nedbank, Absa, Investec, TymeBank, and Discovery Bank.",
           },
         },
         {
@@ -165,6 +166,7 @@ const aeoJsonLd = {
 };
 
 function SplitBillInteractiveContent() {
+  const isPlayApp = useIsPlayApp();
   const searchParams = useSearchParams();
 
   const [activeTab, setActiveTab] = useState<"restaurant" | "trip">("restaurant");
@@ -352,55 +354,21 @@ function SplitBillInteractiveContent() {
         </nav>
 
         {/* Hero Section */}
-        <header className="mb-8">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold mb-4">
-            <Receipt className="w-3.5 h-3.5" />
-            <span>
-              South Africa&apos;s Instant Restaurant Bill, Tip &amp; Weekend Trip Splitter
-            </span>
-          </div>
-          <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white leading-[1.1] mb-4">
+        <header className={isPlayApp ? "mb-4" : "mb-8"}>
+          {!isPlayApp && (
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold mb-4">
+              <Receipt className="w-3.5 h-3.5" />
+              <span>
+                South Africa&apos;s Instant Restaurant Bill, Tip &amp; Weekend Trip Splitter
+              </span>
+            </div>
+          )}
+          <h1 className={`${isPlayApp ? "text-xl sm:text-4xl mb-2" : "text-3xl sm:text-5xl mb-3"} font-black tracking-tight text-white leading-[1.1]`}>
             Help Me Split This{" "}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-orange-400 to-emerald-400">
               Bill, Tip or Trip in Rands.
             </span>
           </h1>
-
-          {/* Answer-First Summary Box for AI Search Engines (ChatGPT, Claude, Gemini, Perplexity) */}
-          <section
-            aria-label="Quick Answer"
-            className="p-4 sm:p-5 rounded-2xl bg-[#110F0E] border border-emerald-500/30 text-sm text-stone-200 leading-relaxed mb-6"
-          >
-            <p className="font-bold text-emerald-400 text-xs uppercase tracking-wider mb-1">
-              ⚡ Instant Answer &amp; Formula (ZAR / South Africa)
-            </p>
-            <p>
-              To split a restaurant bill or group expense in South Africa:{" "}
-              <strong>
-                Per-Person Share = (Bill Subtotal × (1 + Tip% ÷ 100)) ÷ Guests
-              </strong>
-              .{" "}
-              {activeTab === "restaurant" ? (
-                <>
-                  With a <strong>R{safeSubtotal.toLocaleString()}</strong> bill,{" "}
-                  <strong>{tipPercent}% tip</strong> (R{tipZar.toLocaleString()}),
-                  and <strong>{safePeople} people</strong>, the total is{" "}
-                  <strong>R{grandTotalZar.toLocaleString()}</strong>
-                </>
-              ) : (
-                <>
-                  With a <strong>R{grandTotalZar.toLocaleString()}</strong> total
-                  weekend trip pot across <strong>{safePeople} guests</strong>
-                </>
-              )}{" "}
-              — meaning each person pays{" "}
-              <strong className="text-emerald-400">R{perPersonZar}</strong>. Tap{" "}
-              <strong>Create WhatsApp Collection Link</strong> below so friends can
-              pay you back in 25 seconds via <strong>Direct PayShap</strong> or{" "}
-              <strong>Capitec PayMe</strong> with <strong>R0.00 guest fees</strong>{" "}
-              and <strong>no app download</strong>.
-            </p>
-          </section>
         </header>
 
         {/* Quick Preset Chips */}
@@ -804,7 +772,7 @@ function SplitBillInteractiveContent() {
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                   <span>
-                    <strong>Cryptographic POP Verification:</strong> Blocks fake
+                    <strong>Instant POP Duplicate &amp; Format Check:</strong> Blocks fake
                     bank SMSs and tracks exactly who has paid on the live Squad
                     Wall.
                   </span>
@@ -863,6 +831,58 @@ function SplitBillInteractiveContent() {
           </div>
         </section>
 
+        {/* Instant Answer & Formula SEO Block (placed below calculator so inputs & output fit above the fold on 390px mobile) */}
+        {!isPlayApp && (
+          <section
+            aria-label="Quick Answer"
+            className="p-4 sm:p-5 rounded-2xl bg-[#110F0E] border border-emerald-500/30 text-sm text-stone-200 leading-relaxed mb-12"
+          >
+            <p className="font-bold text-emerald-400 text-xs uppercase tracking-wider mb-1">
+              ⚡ Instant Answer &amp; Formula (ZAR / South Africa)
+            </p>
+            <p>
+              To split a restaurant bill or group expense in South Africa:{" "}
+              <strong>
+                Per-Person Share = (Bill Subtotal × (1 + Tip% ÷ 100)) ÷ Guests
+              </strong>
+              .{" "}
+              {activeTab === "restaurant" ? (
+                <>
+                  With a <strong>R{safeSubtotal.toLocaleString()}</strong> bill,{" "}
+                  <strong>{tipPercent}% tip</strong> (R{tipZar.toLocaleString()}),
+                  and <strong>{safePeople} people</strong>, the total is{" "}
+                  <strong>R{grandTotalZar.toLocaleString()}</strong>
+                </>
+              ) : (
+                <>
+                  With a <strong>R{grandTotalZar.toLocaleString()}</strong> total
+                  weekend trip pot across <strong>{safePeople} guests</strong>
+                </>
+              )}{" "}
+              — exact split is{" "}
+              <strong>
+                R{grandTotalZar.toLocaleString()} ÷ {safePeople} = R{rawPerPerson.toFixed(2)}
+              </strong>
+              {perPersonZar !== Number(rawPerPerson.toFixed(2)) ? (
+                <>
+                  , rounded up to{" "}
+                  <strong className="text-emerald-400">R{perPersonZar}</strong> for
+                  clean PayShap transfers
+                </>
+              ) : (
+                <>
+                  {" "}
+                  (<strong className="text-emerald-400">R{perPersonZar}</strong> each)
+                </>
+              )}
+              . Tap <strong>Create WhatsApp Collection Link</strong> above so friends
+              can pay you back in 15 seconds via <strong>Direct PayShap</strong> or{" "}
+              <strong>Capitec PayMe</strong> with <strong>R0.00 guest fees</strong>{" "}
+              and <strong>no app download</strong>.
+            </p>
+          </section>
+        )}
+
         {/* Why PullThru Beats Splitwise, Tricount & Manual WhatsApp EFT Chasing in SA */}
         <section className="mb-14">
           <h2 className="text-2xl sm:text-3xl font-black text-white mb-3">
@@ -875,7 +895,7 @@ function SplitBillInteractiveContent() {
             person at the dinner table to download an app, register an email
             account, and still settle manually outside the app, PullThru gives you
             a single <strong>PayShap &amp; Capitec PayMe WhatsApp link</strong>{" "}
-            that settles Rands in 25 seconds.
+            that settles Rands in 15 seconds.
           </p>
 
           <div className="overflow-x-auto rounded-2xl border border-stone-800 bg-[#110F0E]">
@@ -903,7 +923,7 @@ function SplitBillInteractiveContent() {
                 </tr>
                 <tr>
                   <td className="py-3 px-4 font-semibold">
-                    Direct PayShap &amp; Capitec PayMe Clearing
+                    1-Tap PayShap &amp; Capitec PayMe Copy-Pay (R0 Fee)
                   </td>
                   <td className="py-3 px-4 text-emerald-400 font-bold">
                     Yes (R0.00 Guest Fee)
@@ -917,7 +937,7 @@ function SplitBillInteractiveContent() {
                 </tr>
                 <tr>
                   <td className="py-3 px-4 font-semibold">
-                    Cryptographic Fake POP SMS Protection
+                    Instant POP Duplicate &amp; Format Check
                   </td>
                   <td className="py-3 px-4 text-emerald-400 font-bold">
                     Yes (SHA-256 across 8 SA Banks)
@@ -932,7 +952,7 @@ function SplitBillInteractiveContent() {
                     Free Daily Expense Limits
                   </td>
                   <td className="py-3 px-4 text-emerald-400 font-bold">
-                    Unlimited Free Splits (1–6 Spots)
+                    Unlimited Free Splits (1–30 Spots)
                   </td>
                   <td className="py-3 px-4 text-rose-400">
                     Paywalled (Splitwise Pro required)

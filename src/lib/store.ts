@@ -4,6 +4,11 @@ import crypto from "crypto";
 import { getSupabaseAdminClient } from "@/lib/supabase";
 import { deriveGatePin } from "@/lib/compliance";
 import {
+  formatSaEventDate,
+  getRollingRelativeSaDate,
+  getUpcomingSaEventDate,
+} from "@/lib/dateFormat";
+import {
   BringItem,
   EventItem,
   GuestRsvp,
@@ -69,7 +74,7 @@ function getInitialSeedData(): PullThruStoreData {
       custom_question: null,
       hide_amounts_on_wall: false,
       allow_payday_promise: false,
-      event_date: "Thursday, 29 Oct • 19:00 SAST",
+      event_date: getUpcomingSaEventDate(4, "19:00"),
       location_name: "Fives Futbol Sandton, Pitch 3",
       secret_location_pin: "Pitch 3 Gate Code: #4491 — Kickoff 19:00 sharp",
       max_spots: 10,
@@ -152,7 +157,7 @@ function getInitialSeedData(): PullThruStoreData {
       custom_question: "What are you drinking & any halaal/veg notes?",
       hide_amounts_on_wall: false,
       allow_payday_promise: true,
-      event_date: "Saturday, 31 Oct • 14:30 SAST",
+      event_date: getUpcomingSaEventDate(6, "14:30"),
       location_name: "Riaan's Lapa, Centurion",
       secret_location_pin:
         "42 Kiepersol Crescent, Irene, Centurion — Security code #8820",
@@ -204,7 +209,7 @@ function getInitialSeedData(): PullThruStoreData {
       custom_question: "Leave a blessing or parenting tip for Zanele's card!",
       hide_amounts_on_wall: true,
       allow_payday_promise: true,
-      event_date: "Sunday, 1 Nov • 11:00 SAST",
+      event_date: getUpcomingSaEventDate(0, "11:00"),
       location_name: "The Secret Tea Garden, Morningside",
       secret_location_pin:
         "Pergola Table 4 at The Secret Tea Garden — arrive by 10:45 before Zanele!",
@@ -250,7 +255,7 @@ function getInitialSeedData(): PullThruStoreData {
       custom_question: "What sunset house / amapiano track must be on the playlist?",
       hide_amounts_on_wall: false,
       allow_payday_promise: false,
-      event_date: "Saturday, 7 Nov • 16:30 SAST",
+      event_date: getUpcomingSaEventDate(6, "16:30"),
       location_name: "V&A Waterfront Pierhead -> Clifton 4th",
       secret_location_pin:
         "Quay 5 Charter Jetty (next to Life Grand Cafe) — Boarding 16:30 sharp!",
@@ -295,7 +300,7 @@ function getInitialSeedData(): PullThruStoreData {
       custom_question: "Joining for post-run coffee & brekkie after?",
       hide_amounts_on_wall: false,
       allow_payday_promise: false,
-      event_date: "Saturday, 24 Oct • 07:00 SAST",
+      event_date: getUpcomingSaEventDate(6, "07:00"),
       location_name: "Sea Point Pavilion Clock, 07:00 AM",
       secret_location_pin:
         "Meet right under the Pavilion Clock — post-run table booked at Bootlegger Three Anchor Bay",
@@ -304,9 +309,164 @@ function getInitialSeedData(): PullThruStoreData {
       host_secret_token: "host-secret-sbu-run",
       created_at: "2026-10-19T15:00:00Z",
     },
+    {
+      id: "evt-6",
+      profile_id: "prof-kagiso",
+      host_name: "Kagiso Pillay",
+      host_handle: "kagiso",
+      host_phone: "+27825550606",
+      host_bank_name: "FNB",
+      host_account_number: "62849102755",
+      paystack_subaccount_code: "ACCT_za_kagiso_06",
+      settlement_schedule: "auto",
+      slug: "dezemba-braai-year-end",
+      mode: "tiered",
+      category_vibe: "🔥 Dezemba Braai",
+      title: "Dezemba Braai & Office Year-End Split",
+      description:
+        "Year-end crew link! Pick your spitbraai & cooler box tier below, claim ice/charcoal on the Bring-'n-Bak list, and settle directly via PayShap or Capitec PayMe with R0 guest fees.",
+      price_zar: 250,
+      min_pot_contribution_zar: undefined,
+      target_pot_zar: null,
+      tiers: [
+        {
+          id: "dz-t1",
+          label: "🥩 Full Lamb Spitbraai + Cooler Box Dop",
+          description: "Spitbraai meat, roosterkoek, salads & chilled beers/ciders",
+          price_zar: 250,
+        },
+        {
+          id: "dz-t2",
+          label: "🥗 Spitbraai Meat & Sides Only (Zero Alc)",
+          description: "Full spitbraai plate, pap & sous + soft drinks",
+          price_zar: 160,
+        },
+        {
+          id: "dz-t3",
+          label: "🧒 Kids Under 12 (Mahala)",
+          description: "Boerie roll & juice box",
+          price_zar: 0,
+        },
+      ],
+      bring_items: [
+        {
+          id: "dz-b1",
+          label: "🧊 6x Bags of Party Ice",
+          claimed_by_name: "Thabo M",
+          claimed_rsvp_id: "rsvp-dz-1",
+        },
+        {
+          id: "dz-b2",
+          label: "🔥 3x Bags Sekelbos Wood",
+          claimed_by_name: "Ané V",
+          claimed_rsvp_id: "rsvp-dz-2",
+        },
+        {
+          id: "dz-b3",
+          label: "🧄 4x Garlic Roosterkoek Loaves",
+          claimed_by_name: null,
+          claimed_rsvp_id: null,
+        },
+      ],
+      custom_question: null,
+      hide_amounts_on_wall: false,
+      allow_payday_promise: true,
+      event_date: getRollingRelativeSaDate(6, "14:30", { stripSast: false }),
+      location_name: "Bryanston Country Lapa, Joburg",
+      secret_location_pin: "Lapa Gate PIN: #3180 — Braai fires lit from 13:30",
+      max_spots: 20,
+      is_active: true,
+      host_secret_token: "host-secret-kagiso-dezemba",
+      created_at: "2026-11-24T09:00:00Z",
+    },
   ];
 
   const rsvps: GuestRsvp[] = [
+    // Event 6: dezemba-braai-year-end — seeded spots locked
+    {
+      id: "rsvp-dz-1",
+      order_id: "ord-dz-1",
+      event_id: "evt-6",
+      guest_name: "Thabo M",
+      plus_one_names: ["Lindiwe M"],
+      spots_locked: 2,
+      tier_label: "🥩 Full Lamb Spitbraai + Cooler Box Dop",
+      amount_contributed_zar: 500,
+      payment_channel: "payshap",
+      pop_rail_badge: "instant_payshap",
+      status: "locked_paid",
+      badge_label: "🥇 First In!",
+      comment: "Bringing the party ice!",
+      claimed_item_id: "dz-b1",
+      claimed_item_label: "🧊 6x Bags of Party Ice",
+      custom_answer: null,
+      is_anonymous_on_wall: false,
+      checked_in: false,
+      swap_token: "swap-dz-1",
+      created_at: "2026-11-24T09:10:00Z",
+    },
+    {
+      id: "rsvp-dz-2",
+      order_id: "ord-dz-2",
+      event_id: "evt-6",
+      guest_name: "Ané V",
+      plus_one_names: [],
+      spots_locked: 1,
+      tier_label: "🥗 Spitbraai Meat & Sides Only (Zero Alc)",
+      amount_contributed_zar: 160,
+      payment_channel: "capitec_pay",
+      pop_rail_badge: "capitec_payme",
+      status: "locked_paid",
+      badge_label: "🔥 Braai Crew",
+      comment: "Dezemba vibes loading!",
+      claimed_item_id: "dz-b2",
+      claimed_item_label: "🔥 3x Bags Sekelbos Wood",
+      custom_answer: null,
+      is_anonymous_on_wall: false,
+      checked_in: false,
+      swap_token: "swap-dz-2",
+      created_at: "2026-11-24T09:20:00Z",
+    },
+    {
+      id: "rsvp-dz-3",
+      order_id: "ord-dz-3",
+      event_id: "evt-6",
+      guest_name: "Sipho N",
+      plus_one_names: ["Nomsa N", "Lerato N"],
+      spots_locked: 3,
+      tier_label: "🥩 Full Lamb Spitbraai + Cooler Box Dop",
+      amount_contributed_zar: 750,
+      payment_channel: "payshap",
+      pop_rail_badge: "instant_payshap",
+      status: "locked_paid",
+      badge_label: "🍻 Crew Locked In",
+      comment: "Whole squad pulling through",
+      custom_answer: null,
+      is_anonymous_on_wall: false,
+      checked_in: false,
+      swap_token: "swap-dz-3",
+      created_at: "2026-11-24T09:30:00Z",
+    },
+    {
+      id: "rsvp-dz-4",
+      order_id: "ord-dz-4",
+      event_id: "evt-6",
+      guest_name: "Liam vdB",
+      plus_one_names: ["Chloe B", "Devan R", "Tasha K", "Ryan P", "Nadia S"],
+      spots_locked: 6,
+      tier_label: "🥩 Full Lamb Spitbraai + Cooler Box Dop",
+      amount_contributed_zar: 1500,
+      payment_channel: "capitec_pay",
+      pop_rail_badge: "capitec_payme",
+      status: "locked_paid",
+      badge_label: "🔥 Office Table",
+      comment: "Product team table sorted",
+      custom_answer: null,
+      is_anonymous_on_wall: false,
+      checked_in: false,
+      swap_token: "swap-dz-4",
+      created_at: "2026-11-24T09:45:00Z",
+    },
     // Event 1: thursday-fives-sandton — 7 Guest RSVPs covering 8 spots locked
     {
       id: "rsvp-1",
@@ -1286,6 +1446,10 @@ function hydrateRemoteEvent(raw: EventItem): EventItem {
   ) {
     ev.host_phone = "";
   }
+  ev.event_date = formatSaEventDate(ev.event_date);
+  if (ev.previous_event_date) {
+    ev.previous_event_date = formatSaEventDate(ev.previous_event_date);
+  }
   return ev;
 }
 
@@ -1485,6 +1649,51 @@ function attachEventRollups(
   });
 }
 
+const OFFICIAL_SEED_SLUGS = new Set([
+  "dezemba-braai-year-end",
+  "thursday-fives-sandton",
+  "bokke-test-spitbraai",
+  "mrs-dlamini-baby-shower",
+  "clifton-sunset-catamaran",
+  "seapoint-sunrise-run-club",
+]);
+
+function isPublicFeedPollutingEvent(ev: Pick<EventItem, "slug" | "title">): boolean {
+  const slug = String(ev.slug || "").toLowerCase();
+  const title = String(ev.title || "").trim().toLowerCase();
+  if (OFFICIAL_SEED_SLUGS.has(slug)) return false;
+  if (/^(critic-e2e-|sunday-braai-test-|venue-escrow-test-|playwright-|e2e-test-)/.test(slug)) {
+    return true;
+  }
+  if (/^(critic e2e|playwright test|e2e test)/.test(title)) {
+    return true;
+  }
+  return false;
+}
+
+function filterPublicFeedEvents(events: EventItem[]): EventItem[] {
+  const seenTitles = new Set<string>();
+  const filtered: EventItem[] = [];
+  for (const ev of events) {
+    if (ev.is_active === false || ev.is_cancelled === true || ev.is_public === false) {
+      continue;
+    }
+    if (isPublicFeedPollutingEvent(ev)) {
+      continue;
+    }
+    const titleKey = String(ev.title || "").trim().toLowerCase();
+    if (titleKey && seenTitles.has(titleKey)) {
+      continue;
+    }
+    if (titleKey) {
+      seenTitles.add(titleKey);
+    }
+    filtered.push(ev);
+    if (filtered.length >= 12) break;
+  }
+  return filtered;
+}
+
 export async function listEvents(): Promise<
   Array<
     EventItem & {
@@ -1500,11 +1709,19 @@ export async function listEvents(): Promise<
       const { data, error } = await sb
         .from("events")
         .select("*")
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .limit(60);
       if (!error && data && data.length > 0) {
-        const { data: rsvpData } = await sb.from("guest_rsvps").select("*");
+        const visibleEvents = filterPublicFeedEvents(
+          (data as EventItem[]).map(hydrateRemoteEvent)
+        );
+        const visibleIds = visibleEvents.map((ev) => ev.id);
+        const { data: rsvpData } =
+          visibleIds.length > 0
+            ? await sb.from("guest_rsvps").select("*").in("event_id", visibleIds)
+            : { data: [] as GuestRsvp[] };
         return attachEventRollups(
-          (data as EventItem[]).map(hydrateRemoteEvent),
+          visibleEvents,
           ((rsvpData as GuestRsvp[]) || []).map(hydrateRemoteRsvp)
         );
       }
@@ -1514,7 +1731,7 @@ export async function listEvents(): Promise<
   }
 
   const store = loadLocalStore();
-  return attachEventRollups(store.events, store.rsvps);
+  return attachEventRollups(filterPublicFeedEvents(store.events), store.rsvps);
 }
 
 export async function getEventBySlug(
@@ -1645,7 +1862,9 @@ export async function createEvent(
       input.allow_cash_on_arrival !== undefined
         ? Boolean(input.allow_cash_on_arrival)
         : true,
-    event_date: input.event_date || "This Saturday • 15:00 SAST",
+    event_date: formatSaEventDate(input.event_date, {
+      fallback: "This Saturday • 15:00 SAST",
+    }),
     location_name: input.location_name || "Sandton, Johannesburg",
     secret_location_pin:
       input.secret_location_pin !== undefined
@@ -1658,6 +1877,10 @@ export async function createEvent(
           : 15
         : input.max_spots,
     is_active: input.is_active ?? true,
+    is_public:
+      input.is_public !== undefined
+        ? Boolean(input.is_public)
+        : !isPublicFeedPollutingEvent({ slug, title }),
     venue_name: input.venue_name || null,
     venue_deposit_zar: input.venue_deposit_zar || null,
     venue_bank_name: input.venue_bank_name || null,
@@ -1668,7 +1891,7 @@ export async function createEvent(
         : null,
     host_secret_token:
       input.host_secret_token ||
-      `host-secret-${crypto.randomBytes(12).toString("hex")}`,
+      `host_${crypto.randomBytes(32).toString("base64url")}`,
     created_at: input.created_at || now,
   };
 
@@ -1752,9 +1975,18 @@ export async function updateEvent(
     return null;
   }
 
+  const bankFieldsChanged =
+    patch.host_account_number !== undefined ||
+    patch.host_bank_name !== undefined ||
+    patch.capitec_payme_url !== undefined ||
+    patch.host_phone !== undefined;
+
   const updated: EventItem = {
     ...store.events[idx],
     ...patch,
+    ...(bankFieldsChanged
+      ? { bank_details_updated_at: new Date().toISOString() }
+      : {}),
     id: store.events[idx].id,
     slug: patch.slug || store.events[idx].slug,
   };
@@ -3281,6 +3513,7 @@ export async function recoverGuestPass(params: {
   slug: string;
   buyerWhatsapp?: string;
   buyerName?: string;
+  popRefLast6?: string;
 }): Promise<{
   rsvp: GuestRsvp;
   order: Order | null;
@@ -3313,9 +3546,13 @@ export async function recoverGuestPass(params: {
     rawPhone.startsWith("0") && rawPhone.length === 10
       ? `27${rawPhone.slice(1)}`
       : rawPhone;
-  const cleanName = (params.buyerName || "").trim().toLowerCase();
+  const cleanPopRef = (params.popRefLast6 || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
 
-  // Require at least a valid 9-digit WhatsApp number (reject repeating-digit or placeholder dummy inputs) to prevent enumeration
+  // Require at least a valid 9-digit WhatsApp number (reject repeating-digit or placeholder dummy inputs) to prevent enumeration.
+  // Public wall names are NEVER accepted as authentication credentials.
   if (
     normPhone.length < 9 ||
     /^(\d)\1{7,}$/.test(normPhone.slice(-9)) ||
@@ -3330,7 +3567,11 @@ export async function recoverGuestPass(params: {
       o.event_id === event!.id &&
       o.status === "paid" &&
       o.buyer_whatsapp.replace(/\D/g, "").endsWith(normPhone.slice(-9)) &&
-      (!cleanName || o.buyer_name.toLowerCase().includes(cleanName))
+      (!cleanPopRef ||
+        o.paystack_reference
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, "")
+          .endsWith(cleanPopRef))
   );
 
   if (!matchedOrder && sb) {
@@ -3344,7 +3585,11 @@ export async function recoverGuestPass(params: {
         matchedOrder = (remoteOrders as Order[]).find(
           (o) =>
             o.buyer_whatsapp.replace(/\D/g, "").endsWith(normPhone.slice(-9)) &&
-            (!cleanName || o.buyer_name.toLowerCase().includes(cleanName))
+            (!cleanPopRef ||
+              o.paystack_reference
+                .toLowerCase()
+                .replace(/[^a-z0-9]/g, "")
+                .endsWith(cleanPopRef))
         );
       }
     } catch {
@@ -3372,11 +3617,8 @@ export async function recoverGuestPass(params: {
       }
     }
     if (matchedRsvp && matchedRsvp.status !== "refunded") {
-      // SECURITY: Mask swap_token on the rsvp object so phone-only lookups never leak the transfer token,
-      // while returning recovered_swap_token only when both 9-digit phone AND guestName (2+ chars) match!
-      const verifiedTwoFactor =
-        cleanName.length >= 2 &&
-        matchedRsvp.guest_name.toLowerCase().includes(cleanName);
+      // SECURITY: Never return raw swap_token or recovered_swap_token from recovery;
+      // the route sets an HttpOnly attendee session cookie instead.
       const safeRsvp: GuestRsvp = {
         ...matchedRsvp,
         gate_pin: deriveGatePin(matchedRsvp.swap_token || matchedRsvp.id),
@@ -3392,7 +3634,7 @@ export async function recoverGuestPass(params: {
         rsvp: safeRsvp,
         order: safeOrder,
         secret_location_pin: event.secret_location_pin || null,
-        recovered_swap_token: verifiedTwoFactor ? matchedRsvp.swap_token : null,
+        recovered_swap_token: null,
       };
     }
   }
@@ -3439,39 +3681,46 @@ export async function recoverGuestPass(params: {
       return false;
     }
     const phoneMatch = rPhone.endsWith(normPhone.slice(-9));
-    const nameMatch =
-      Boolean(cleanName && cleanName.length >= 2) &&
-      r.guest_name.toLowerCase().includes(cleanName);
-    return phoneMatch && (!cleanName || nameMatch);
+    if (!phoneMatch) return false;
+    if (cleanPopRef) {
+      const popHashNorm = (r.pop_hash || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const popNoteNorm = (r.pop_reference_note || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      return popHashNorm.endsWith(cleanPopRef) || popNoteNorm.includes(cleanPopRef);
+    }
+    return true;
   });
 
   if (directMatchedRsvp) {
-    const verifiedTwoFactor =
-      cleanName.length >= 2 &&
-      directMatchedRsvp.guest_name.toLowerCase().includes(cleanName);
     const isUnconfirmedCashOrEft =
+      directMatchedRsvp.status === "payday_promise" ||
       directMatchedRsvp.pop_rail_badge === "standard_eft" ||
       Boolean(
         directMatchedRsvp.pop_reference_note?.includes(
           "Pending Host Confirmation"
         )
       );
+    const isVerifiedForPin =
+      !isUnconfirmedCashOrEft &&
+      (directMatchedRsvp.status === "locked_paid" ||
+        directMatchedRsvp.status === "cash_logged" ||
+        (directMatchedRsvp.status === "going_free" &&
+          (event.mode === "free" ||
+            Number(directMatchedRsvp.amount_contributed_zar) > 0)));
     const safeRsvp: GuestRsvp = {
       ...directMatchedRsvp,
-      gate_pin: deriveGatePin(directMatchedRsvp.swap_token || directMatchedRsvp.id),
+      gate_pin: isVerifiedForPin
+        ? deriveGatePin(directMatchedRsvp.swap_token || directMatchedRsvp.id)
+        : undefined,
       swap_token: "",
       guest_whatsapp: null,
     };
     return {
       rsvp: safeRsvp,
       order: null,
-      secret_location_pin:
-        !isUnconfirmedCashOrEft &&
-        (event.mode === "free" ||
-          Number(directMatchedRsvp.amount_contributed_zar) > 0)
-          ? event.secret_location_pin || null
-          : null,
-      recovered_swap_token: verifiedTwoFactor ? directMatchedRsvp.swap_token : null,
+      secret_location_pin: isVerifiedForPin
+        ? event.secret_location_pin || null
+        : null,
+      recovered_swap_token: null,
     };
   }
 
@@ -3656,7 +3905,7 @@ export async function requestOrProcessRefund(params: {
     };
   }
 
-  // Direct Peer-to-Peer Guard: Events where guests paid the host directly via PayShap / Capitec PayMe / EFT have no PullThru escrow to freeze
+  // Direct Peer-to-Peer Guard: Events where guests paid the host directly via PayShap / Capitec PayMe / EFT have zero PullThru custody
   if (
     params.isDisputeReport &&
     (!rsvp.order_id || Boolean(rsvp.pop_hash)) &&
@@ -3665,7 +3914,7 @@ export async function requestOrProcessRefund(params: {
     return {
       success: false,
       error:
-        "Direct Peer-to-Peer Event: Because you paid the host directly via PayShap / Capitec PayMe, PullThru does not hold funds in escrow. Please message the organiser directly on WhatsApp or use 1-Tap Spot-Swap.",
+        "Direct Peer-to-Peer Event: Because you paid the host directly via PayShap / Capitec PayMe, PullThru never holds or custodies funds. Please message the organiser directly on WhatsApp or use 1-Tap Spot-Swap.",
       statusCode: 400,
     };
   }
@@ -3675,7 +3924,7 @@ export async function requestOrProcessRefund(params: {
     return {
       success: false,
       error:
-        "Only verified paid spot holders can file an escrow payout dispute.",
+        "Only verified paid spot holders can file a buyer protection payout dispute.",
       statusCode: 403,
     };
   }

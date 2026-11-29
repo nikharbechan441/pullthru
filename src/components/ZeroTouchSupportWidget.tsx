@@ -20,6 +20,8 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { triggerHaptic } from "@/lib/haptics";
+import { useIsPlayApp } from "@/lib/playTwa";
+import { IS_PLAY_STORE_LIVE, PLAY_STORE_URL } from "@/lib/playStoreConfig";
 import {
   KnowledgeArticle,
   PULLTHRU_KNOWLEDGE_BASE,
@@ -35,6 +37,7 @@ function sanitizeTelemetryText(raw: string): string {
 }
 
 export default function ZeroTouchSupportWidget() {
+  const isPlayApp = useIsPlayApp();
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<"faqs" | "diagnostic" | "club_pass">("faqs");
@@ -121,23 +124,37 @@ export default function ZeroTouchSupportWidget() {
       }
     };
 
+    const handleOpenSupport = () => {
+      setIsOpen(true);
+      triggerHaptic("light");
+    };
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("pullthru:open-support", handleOpenSupport);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("pullthru:open-support", handleOpenSupport);
+    };
   }, [isOpen]);
 
-  // Filter articles based on route and query
+  // Filter articles based on route and query (hide external billing KB articles inside Play Store app)
+  const PLAY_HIDDEN_KB_IDS = new Set(["pro-boost-squad-cover", "pause-cancel-club-pass"]);
+
   const filteredArticles = useMemo(() => {
-    return searchKnowledgeBase(searchQuery, pathname || "/");
-  }, [searchQuery, pathname]);
+    const base = searchKnowledgeBase(searchQuery, pathname || "/");
+    return isPlayApp ? base.filter((a) => !PLAY_HIDDEN_KB_IDS.has(a.id)) : base;
+  }, [searchQuery, pathname, isPlayApp]);
 
   // Contextual Top 3 Suggestions for current route
   const contextualTop3 = useMemo(() => {
-    if (!pathname) return PULLTHRU_KNOWLEDGE_BASE.slice(0, 3);
-    const matches = PULLTHRU_KNOWLEDGE_BASE.filter((a) =>
+    const pool = isPlayApp
+      ? PULLTHRU_KNOWLEDGE_BASE.filter((a) => !PLAY_HIDDEN_KB_IDS.has(a.id))
+      : PULLTHRU_KNOWLEDGE_BASE;
+    if (!pathname) return pool.slice(0, 3);
+    const matches = pool.filter((a) =>
       a.applicableRoutes.some((r) => pathname.startsWith(r))
     );
-    return matches.length >= 3 ? matches.slice(0, 3) : PULLTHRU_KNOWLEDGE_BASE.slice(0, 3);
-  }, [pathname]);
+    return matches.length >= 3 ? matches.slice(0, 3) : pool.slice(0, 3);
+  }, [pathname, isPlayApp]);
 
   // Build sanitized diagnostic snapshot
   const generateDiagnosticPayload = useCallback(() => {
@@ -217,15 +234,16 @@ export default function ZeroTouchSupportWidget() {
     triggerHaptic("medium");
   };
 
-  const handleApplyLoyaltyRate = () => {
+  const handleDowngradeToFreeOrEventPass = () => {
     try {
       if (typeof window !== "undefined") {
-        localStorage.setItem("pullthru_club_pass_loyalty_rate", "R39");
+        localStorage.removeItem("pullthru_club_pass_active");
+        localStorage.setItem("pullthru_club_pass_downgraded_free", "true");
       }
     } catch {
       // ignore
     }
-    setSaveActionMessage("✅ Captain Starter Applied! Your billing is adjusted to R39/month for the next 3 months.");
+    setSaveActionMessage("✅ Switched to Squad Free (R0 forever for 1–30 spots). Use R29 Pro Event Passes only for 31+ spot events!");
     setCancelStep("confirmed");
     triggerHaptic("medium");
   };
@@ -246,19 +264,21 @@ export default function ZeroTouchSupportWidget() {
 
   return (
     <>
-      {/* Discreet Floating Trigger Pill (Bottom right, elevated above mobile bottom nav) */}
-      <button
-        type="button"
-        onClick={() => {
-          triggerHaptic("light");
-          setIsOpen(true);
-        }}
-        aria-label="Open Instant Help & Support Drawer (Shift+?)"
-        className="fixed bottom-20 right-4 z-40 flex h-11 w-11 items-center justify-center rounded-full border border-[#007749]/30 bg-[#0F172A] text-white shadow-xl hover:scale-105 active:scale-95 transition md:bottom-6 md:right-6"
-      >
-        <HelpCircle className="h-5 w-5 text-[#FFB81C]" />
-        <span className="sr-only">Help</span>
-      </button>
+      {/* Discreet Floating Trigger Pill (Web only — inside native Android app, Support sits in the Top App Bar) */}
+      {!isPlayApp && (
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic("light");
+            setIsOpen(true);
+          }}
+          aria-label="Open Instant Help & Support Drawer (Shift+?)"
+          className="fixed bottom-24 right-4 z-40 flex h-11 w-11 items-center justify-center rounded-full border border-[#007749]/30 bg-[#0F172A] text-white shadow-xl hover:scale-105 active:scale-95 transition md:bottom-6 md:right-6"
+        >
+          <HelpCircle className="h-5 w-5 text-[#FFB81C]" />
+          <span className="sr-only">Help</span>
+        </button>
+      )}
 
       {/* Slide-Over Drawer Backdrop */}
       {isOpen && (
@@ -295,7 +315,7 @@ export default function ZeroTouchSupportWidget() {
             </div>
 
             {/* Navigation Tabs */}
-            <div className="grid grid-cols-3 border-b border-[#E6E2D8] bg-slate-50 text-[11px] font-bold text-[#475569]">
+            <div className={`grid ${isPlayApp ? "grid-cols-2" : "grid-cols-3"} border-b border-[#E6E2D8] bg-slate-50 text-[11px] font-bold text-[#475569]`}>
               <button
                 type="button"
                 onClick={() => {
@@ -324,20 +344,22 @@ export default function ZeroTouchSupportWidget() {
               >
                 Report Bug 🐛
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab("club_pass");
-                  setSelectedArticle(null);
-                }}
-                className={`py-2.5 transition border-b-2 ${
-                  activeTab === "club_pass"
-                    ? "border-[#007749] bg-white text-[#007749]"
-                    : "border-transparent hover:text-[#0F172A]"
-                }`}
-              >
-                Club Pass 👑
-              </button>
+              {!isPlayApp && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("club_pass");
+                    setSelectedArticle(null);
+                  }}
+                  className={`py-2.5 transition border-b-2 ${
+                    activeTab === "club_pass"
+                      ? "border-[#007749] bg-white text-[#007749]"
+                      : "border-transparent hover:text-[#0F172A]"
+                  }`}
+                >
+                  Club Pass 👑
+                </button>
+              )}
             </div>
 
             {/* Body Content */}
@@ -379,12 +401,17 @@ export default function ZeroTouchSupportWidget() {
                               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-white font-mono text-[10px] font-bold">
                                 {idx + 1}
                               </span>
-                              <span
-                                className="text-[#334155] leading-relaxed"
-                                dangerouslySetInnerHTML={{
-                                  __html: step.replace(/\*\*(.*?)\*\*/g, "<strong class='text-[#0F172A] font-semibold'>$1</strong>"),
-                                }}
-                              />
+                              <span className="text-[#334155] leading-relaxed">
+                                {step.split(/(\*\*.*?\*\*)/g).map((part, pIdx) =>
+                                  part.startsWith("**") && part.endsWith("**") ? (
+                                    <strong key={pIdx} className="text-[#0F172A] font-semibold">
+                                      {part.slice(2, -2)}
+                                    </strong>
+                                  ) : (
+                                    <React.Fragment key={pIdx}>{part}</React.Fragment>
+                                  )
+                                )}
+                              </span>
                             </li>
                           ))}
                         </ol>
@@ -618,22 +645,22 @@ export default function ZeroTouchSupportWidget() {
                       )}
 
                       {cancelReason === "price" && (
-                        <div className="rounded-2xl border-2 border-amber-500 bg-white p-4 space-y-2 shadow-xs">
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black uppercase text-amber-900">
-                            Captain Loyalty Offer
+                        <div className="rounded-2xl border-2 border-[#007749] bg-white p-4 space-y-2 shadow-xs">
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black uppercase text-[#007749]">
+                            Keep Hosting Free
                           </span>
                           <h4 className="font-display font-extrabold text-sm text-[#0F172A]">
-                            Switch to Captain Starter @ R39/month
+                            Drop to Squad Free (R0 forever for 1–30 spots)
                           </h4>
                           <p className="text-[#475569] text-xs leading-relaxed">
-                            Keep hosting up to 2 Pro squad events per month at 50% off for the next 3 billing cycles.
+                            Only pay R29 once-off when you host a large 31–200+ spot event, or pause your Club Pass free.
                           </p>
                           <button
                             type="button"
-                            onClick={handleApplyLoyaltyRate}
+                            onClick={handleDowngradeToFreeOrEventPass}
                             className="w-full rounded-full bg-[#0F172A] py-2.5 text-xs font-extrabold text-[#FFB81C] hover:bg-slate-800 transition"
                           >
-                            ⚡ Switch to R39/mo Captain Starter
+                            ⚡ Switch to R0 Squad Free + R29 Pay-As-You-Go
                           </button>
                         </div>
                       )}
@@ -719,7 +746,7 @@ export default function ZeroTouchSupportWidget() {
 
             {/* Frictionless Human Handoff + Quick Tour / Share / Rate Footer */}
             <div className="border-t border-[#E6E2D8] bg-[#FAF8F5] p-3.5 space-y-2.5 text-xs">
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className={IS_PLAY_STORE_LIVE ? "grid grid-cols-3 gap-1.5" : "grid grid-cols-2 gap-1.5"}>
                 <button
                   type="button"
                   onClick={() => {
@@ -735,12 +762,12 @@ export default function ZeroTouchSupportWidget() {
                   type="button"
                   onClick={async () => {
                     const shareText =
-                      "🇿🇦 Use PullThru to create a 25-second WhatsApp event link for 5-a-side, Padel, Braais & Gift Pots — 100% direct PayShap/Capitec PayMe payout:";
+                      "🇿🇦 Use PullThru to create a 15-second WhatsApp event link for 5-a-side, Padel, Braais & Gift Pots — 100% direct PayShap/Capitec PayMe payout:";
                     const shareUrl = "https://pullthru.co.za";
                     try {
                       if (navigator.share) {
                         await navigator.share({
-                          title: "PullThru — Group Events & Pay",
+                          title: "PullThru — Event RSVP & Split",
                           text: shareText,
                           url: shareUrl,
                         });
@@ -759,19 +786,17 @@ export default function ZeroTouchSupportWidget() {
                 >
                   <span>📲 Share App</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    window.open(
-                      "https://play.google.com/store/apps/details?id=com.pullthru.za",
-                      "_blank",
-                      "noopener,noreferrer"
-                    );
-                  }}
-                  className="flex items-center justify-center gap-1 rounded-xl border border-[#E6E2D8] bg-white py-1.5 px-2 text-[11px] font-bold text-[#0F172A] hover:border-[#FFB81C] transition cursor-pointer"
-                >
-                  <span>⭐ Rate App</span>
-                </button>
+                {IS_PLAY_STORE_LIVE && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      window.open(PLAY_STORE_URL, "_blank", "noopener,noreferrer");
+                    }}
+                    className="flex items-center justify-center gap-1 rounded-xl border border-[#E6E2D8] bg-white py-1.5 px-2 text-[11px] font-bold text-[#0F172A] hover:border-[#FFB81C] transition cursor-pointer"
+                  >
+                    <span>⭐ Rate App</span>
+                  </button>
+                )}
               </div>
 
               <div className="flex items-center justify-between gap-3">

@@ -62,7 +62,7 @@ export default function PlayStorePreviewPage() {
     {
       id: "fives",
       title: "Lock In 5-a-Side & Padel Spots",
-      subtitle: "Instant Capitec Pay, Apple Pay & Ozow EFT",
+      subtitle: "Direct PayShap, Capitec PayMe & Instant EFT (R0 Fee)",
       tag: "5-a-Side Soccer",
       badge: "⚽ Match Ball Pumped",
       price: "R100.00 / spot",
@@ -72,7 +72,7 @@ export default function PlayStorePreviewPage() {
     },
     {
       id: "creator",
-      title: "Create Link in 25 Seconds",
+      title: "Create Link in 15 Seconds",
       subtitle: "3-Step Stepper + Custom Vibe Presets",
       tag: "Event Creator",
       badge: "✨ Custom Vibe",
@@ -373,7 +373,7 @@ export default function PlayStorePreviewPage() {
                   Stop chasing EFTs. Get paid before kickoff.
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-200 max-w-xl">
-                  Capitec Pay, Apple Pay &amp; Ozow Instant EFT in 5 seconds. Direct split settlement into your South African bank account.
+                  Direct PayShap, Capitec PayMe &amp; Instant EFT in 5 seconds. 100% peer-to-peer into your South African bank account with R0 guest fees.
                 </p>
               </div>
             </div>
@@ -480,7 +480,7 @@ export default function PlayStorePreviewPage() {
           </div>
 
           <p className="text-sm text-[#3C4043] leading-relaxed">
-            <strong>Drop a 25-second link in your WhatsApp group for 5-a-Side Soccer, Padel, Spitbraais, Baby Showers, or Run Clubs.</strong> Instant Capitec Pay, Ozow Instant EFT, and Apple Pay. Stop chasing unpaid guests—spots only lock when paid.
+            <strong>Drop a 25-second link in your WhatsApp group for 5-a-Side Soccer, Padel, Spitbraais, Baby Showers, or Run Clubs.</strong> Direct PayShap, Capitec PayMe, and Instant EFT with R0 guest fees. Stop chasing unpaid guests—spots only lock when paid.
           </p>
 
           <div className="space-y-3 text-xs text-[#3C4043]">
@@ -516,7 +516,7 @@ export default function PlayStorePreviewPage() {
             <p className="text-xs text-[#5F6368] leading-relaxed">
               • Added Custom Vibe Presets (+ Add Your Own with 20-emoji picker)<br />
               • Added WhatsApp 1-Command Quick Fill (/pullthru 5aside R100 10spots)<br />
-              • Full support for Capitec Pay biometric approval &amp; Apple Pay instant clearing<br />
+              • Full support for Direct PayShap, Capitec PayMe &amp; SHA-256 POP verification<br />
               • Enhanced POPIA Section 18 privacy masking for Dignity Pots
             </p>
           </div>

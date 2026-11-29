@@ -86,17 +86,17 @@ export const PULLTHRU_KNOWLEDGE_BASE: KnowledgeArticle[] = [
   },
   {
     id: "pro-boost-squad-cover",
-    question: "How does the '+R2/spot squad covers it' feature work for hosts?",
+    question: "How does PullThru pricing work for hosts and larger events (1–30 spots vs 31–200+ spots)?",
     category: "host_tools",
-    tags: ["r29", "pro boost", "squad cover", "pricing", "free"],
-    applicableRoutes: ["/create", "/e/"],
+    tags: ["r29", "pro pass", "club pass", "pricing", "free"],
+    applicableRoutes: ["/create", "/e/", "/for-venues"],
     summary:
-      "Organising shouldn't cost you money. For squad events with 7+ spots, checking 'Bake +R2/spot' adds R2 to the ticket price so your squad reimburses your R29 software fee 100%.",
+      "PullThru is 100% R0 Free forever for groups up to 30 spots. Hosts only pay a flat R29 Pro Event Pass (or R79/mo Club Pass) for 31–200+ spots, CSV export, and ad-free event walls — guests always pay R0 fees.",
     steps: [
-      "When creating a 7+ spot event on **/create**, tick the box **'Bake +R2/spot into ticket price'**.",
-      "For a R100 5-a-side pitch fee, your link asks guests for R102. Guests pay R0 checkout fees directly to your bank via PayShap.",
-      "With 15 players, you collect R1,530. You settle PullThru's flat R29.00 Pro software pass via Yoco or PayShap.",
-      "You have R1,501 in your bank—your pitch fee is paid and your net software fee was **R0.00**.",
+      "Create any social RSVP, Padel 4-ball, 5-a-side, or braai up to **30 spots for R0.00 forever**.",
+      "Guests pay you directly via **PayShap, Capitec PayMe, or Cash** with **R0.00 guest fees**.",
+      "Hosting 31–200+ guests or want CSV export and an ad-free wall? Unlock a **R29 once-off Pro Event Pass** (or **R79/mo Organiser Club Pass**) via Yoco or Direct PayShap.",
+      "Venues and leagues can also upgrade on **/for-venues** for **R299/mo Venue Pro** multi-court deposit links.",
     ],
   },
   {

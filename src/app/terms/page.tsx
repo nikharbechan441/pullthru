@@ -45,7 +45,7 @@ const ECTA_SECTION_43_TABLE = [
     point: "7. Pure SaaS Billing & Non-Aggregation Policy",
     category: "banking",
     disclosure:
-      "PullThru never collects, holds, splits, or aggregates event contributions on behalf of hosts. Guests pay event hosts directly peer-to-peer outside of PullThru via their own banking channels (PayShap, Capitec PayMe, or direct EFT). Yoco Technologies (Pty) Ltd and Direct PayShap Clearing are used strictly to bill organisers for PullThru's own flat software fees (R29 once-off Pro Event Boost, R79/month Organiser Club Pass, or R249 Tournament Pass), with 100% of software revenue earned by PullThru.",
+      "PullThru never collects, holds, splits, or aggregates event contributions on behalf of hosts. Guests pay event hosts directly peer-to-peer outside of PullThru via their own banking channels (PayShap, Capitec PayMe, direct EFT, or Cash). Yoco Technologies (Pty) Ltd and Direct PayShap Clearing are used strictly to bill organisers for PullThru's own flat software fees (R29 once-off Pro Event Pass, R79/month Organiser Club Pass, or R299/month Venue Pro Pass), with 100% of software revenue earned by PullThru.",
   },
   {
     point: "8. Consumer Dispute Resolution & Ombud",
@@ -63,13 +63,13 @@ const ECTA_SECTION_43_TABLE = [
     point: "10. Full Price of Software Services (Pure SaaS Tiers)",
     category: "tax",
     disclosure:
-      "Free Squad Tier: R0.00 (unlimited Free RSVPs and paid event tracking for 1–6 spots). Pro Event Boost: R29.00 once-off software pass per event (unlocks 7–100+ spots, Instant POP Verifier, Secret Gate Code Reveal, 5-a-Side Team Bib Generator, and 1-Tap Spot-Swap). Organiser Club Pass: R79.00 per month (unlimited Pro events). Guest Checkout Surcharge: R0.00 (PullThru charges zero ticket commissions or clearing fees to guests).",
+      "Squad Free Tier: R0.00 (unlimited Free RSVPs and paid event tracking for 1–30 spots). Pro Event Pass: R29.00 once-off software pass per event (unlocks 31–200+ spots, CSV export, ad-free event walls, Instant POP Verifier, Secret Gate Code Reveal, and 1-Tap Spot-Swap). Organiser Club Pass: R79.00 per month or R790.00 per year (unlimited Pro events + Weekly Clone). Venue Pro Pass: R299.00 per month or R2,990.00 per year (multi-court/league automated deposit tools). Guest Checkout Surcharge: R0.00 (PullThru charges zero ticket commissions or clearing fees to guests).",
   },
   {
     point: "11. Manner of Payment for PullThru Software Passes",
     category: "banking",
     disclosure:
-      "Organisers purchasing a R29 Pro Event Boost, R79/month Organiser Club Pass, or R249 Tournament Pass pay PullThru directly via Yoco Technologies (Pty) Ltd (Apple Pay, Google Pay, or Visa/Mastercard) or Direct PayShap / EFT. Event guests settle their event host directly peer-to-peer via PayShap, Capitec PayMe, or EFT.",
+      "Organisers purchasing a R29 Pro Event Pass, R79/month Organiser Club Pass, or R299/month Venue Pro Pass pay PullThru directly via Yoco Technologies (Pty) Ltd (Google Pay, Visa/Mastercard, or Instant EFT) or Direct PayShap. Event guests settle their event host directly peer-to-peer via PayShap, Capitec PayMe, EFT, or Cash.",
   },
   {
     point: "12. Terms of Agreement & How to Access / Store Record",
@@ -111,7 +111,7 @@ const ECTA_SECTION_43_TABLE = [
     point: "18. Minimum Duration of Agreement",
     category: "corporate",
     disclosure:
-      "Single-event transactional mandate per RSVP or event creation; zero recurring subscription lock-in or minimum duration obligations for Guests or Hosts.",
+      "Cancel anytime with no long-term contract lock-in. Single-event transactional use per RSVP or event creation with zero minimum duration obligations.",
   },
 ];
 
@@ -154,6 +154,9 @@ export default function TermsAndStatutoryCenterPage() {
                 </span>
                 <span className="rounded-full border border-[#E6E2D8] bg-[#F3F0EA] px-2.5 py-1 text-[#0F172A]">
                   POPIA s18
+                </span>
+                <span className="rounded-full border border-[#E6E2D8] bg-[#F3F0EA] px-2.5 py-1 text-[#0F172A]">
+                  Effective Date: 24 November 2026
                 </span>
               </div>
 
@@ -483,17 +486,17 @@ export default function TermsAndStatutoryCenterPage() {
                       Contract A &mdash; PullThru Pure SaaS Tiers
                     </div>
                     <h3 className="mt-1 text-sm font-bold text-[#0F172A] font-display">
-                      R0 Free (1–6 Spots) • R29 Pro Boost • R79/mo Club Pass
+                      R0 Free (1–30 Spots) • R29 Pro Pass • R79/mo Club Pass
                     </h3>
                     <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
-                      Small events up to <strong className="font-semibold text-[#0F172A]">6 spots</strong> are{" "}
-                      <strong className="font-semibold text-[#007749]">R0.00 Free forever</strong>. Events with{" "}
-                      <strong className="font-semibold text-[#0F172A]">7+ spots</strong> use a flat{" "}
-                      <code className="font-mono font-semibold text-[#007749]">R29.00</code> once-off Pro Event Boost
-                      (or optional <code className="font-mono font-semibold text-[#007749]">+R2/spot</code> baked into
-                      the host&apos;s spot price), or an{" "}
-                      <code className="font-mono font-semibold text-[#007749]">R79.00/month</code> Organiser Club Pass.
-                      Only these software fees constitute PullThru&apos;s &ldquo;gross income&rdquo; under Section 1 of
+                      Events up to <strong className="font-semibold text-[#0F172A]">30 spots</strong> are{" "}
+                      <strong className="font-semibold text-[#007749]">R0.00 Free forever</strong>. Larger events with{" "}
+                      <strong className="font-semibold text-[#0F172A]">31–200+ spots</strong> use a flat{" "}
+                      <code className="font-mono font-semibold text-[#007749]">R29.00</code> once-off Pro Event Pass, an{" "}
+                      <code className="font-mono font-semibold text-[#007749]">R79.00/month</code> Organiser Club Pass
+                      (or <code className="font-mono font-semibold text-[#007749]">R790/yr</code>), or{" "}
+                      <code className="font-mono font-semibold text-[#007749]">R299/mo</code> Venue Pro. Only these
+                      flat software passes constitute PullThru&apos;s &ldquo;gross income&rdquo; under Section 1 of
                       the Income Tax Act.
                     </p>
                   </div>
@@ -591,7 +594,7 @@ export default function TermsAndStatutoryCenterPage() {
                   </strong>{" "}
                   Guests pay <code className="rounded bg-[#F3F0EA] px-1.5 py-0.5 font-mono text-xs font-semibold text-[#007749]">R0.00</code>{" "}
                   in checkout fees to PullThru. Where a Host purchases an optional <code className="font-mono text-xs">R29.00</code>{" "}
-                  Pro Event Boost or <code className="font-mono text-xs">R79.00/mo</code> Organiser Club Pass under{" "}
+                  Pro Event Pass (31–200+ spots) or <code className="font-mono text-xs">R79.00/mo</code> Organiser Club Pass under{" "}
                   <strong className="font-semibold text-[#0F172A]">Contract A</strong>, that software license fee is
                   earned upon activation of the Pro event tools.
                 </p>
@@ -658,7 +661,7 @@ export default function TermsAndStatutoryCenterPage() {
                   <strong className="font-semibold text-[#0F172A]">
                     3.7 Digital Goods Instant Consumption &amp; 1-Click Subscription Cancellation (ECTA s42):
                   </strong>{" "}
-                  Where a Host purchases an optional R29.00 once-off Pro Event Boost, the digital utility (unlocking 100+ guest spots, custom branding, and WhatsApp distribution tools) is delivered and consumed instantaneously upon publication, waiving 7-day cooling-off return rights in terms of Section 42 of ECTA. For Hosts subscribing to the R79.00/month Organiser Club Pass, recurring billing terms are clearly disclosed, and subscriptions may be cancelled self-serve at any time in 1 click from the Host Dashboard with zero penalty or cancellation fees.
+                  Where a Host purchases an optional R29.00 once-off Pro Event Pass (31–200+ spots), the digital utility (unlocking 31–200+ guest spots, custom branding, and WhatsApp distribution tools) is delivered and consumed instantaneously upon publication, waiving 7-day cooling-off return rights in terms of Section 42 of ECTA. For Hosts subscribing to the R79.00/month Organiser Club Pass, recurring billing terms are clearly disclosed, and subscriptions may be cancelled self-serve at any time in 1 click from the Host Dashboard with zero penalty or cancellation fees.
                 </p>
               </div>
             </div>
@@ -856,7 +859,7 @@ export default function TermsAndStatutoryCenterPage() {
                     Information Officer &amp; Regulator Registration Guide (POPIA s55):
                   </strong>{" "}
                   PullThru&apos;s designated Information Officer is{" "}
-                  <strong className="font-semibold text-[#0F172A]">L. Mokoena</strong> (
+                  <strong className="font-semibold text-[#0F172A]">Information Officer (PullThru Technologies (Pty) Ltd)</strong> (
                   <span className="font-mono font-semibold text-[#007749]">privacy@pullthru.co.za</span> /{" "}
                   <span className="font-mono font-semibold text-[#007749]">legal@pullthru.co.za</span>). Statutory
                   Information Officer registration is maintained via the Information Regulator of South Africa portal
@@ -869,7 +872,7 @@ export default function TermsAndStatutoryCenterPage() {
                   >
                     eservices.inforegulator.org.za
                   </a>{" "}
-                  (15-minute CIPC director self-service registration workflow). Data subjects may lodge access,
+                  . Data subjects may lodge access,
                   correction, or deletion requests at any time or contact the Information Regulator at{" "}
                   <span className="font-mono font-semibold text-[#0F172A]">POPIAComplaints@inforegulator.org.za</span>.
                 </li>
@@ -1028,8 +1031,7 @@ export default function TermsAndStatutoryCenterPage() {
               <p className="mt-2">
                 References on this platform to third-party payment rails, banks, and messaging services—including{" "}
                 <strong className="font-semibold text-[#0F172A]">
-                  Capitec®, Capitec Pay®, FNB®, Standard Bank®, Absa®, Nedbank®, TymeBank®, Discovery Bank®, Apple
-                  Pay®, Ozow®, Yoco®, and WhatsApp®
+                  Capitec®, Capitec PayMe®, PayShap®, FNB®, Standard Bank®, Absa®, Nedbank®, TymeBank®, Discovery Bank®, Yoco®, and WhatsApp®
                 </strong>
                 —are made strictly for descriptive compatibility and payment-routing identification in accordance with{" "}
                 <em>Section 34(2)(c) of the Trade Marks Act 194 of 1993</em>. All third-party trade marks remain the

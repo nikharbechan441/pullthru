@@ -1,5 +1,6 @@
 import { getEventBySlug } from "@/lib/store";
 import { formatZar } from "@/lib/fees";
+import { formatSaEventDate } from "@/lib/dateFormat";
 
 export async function buildOgScoreboardData(slug: string) {
   const data = slug ? await getEventBySlug(slug) : null;
@@ -24,7 +25,9 @@ export async function buildOgScoreboardData(slug: string) {
 
   const title = event?.title || "PullThru Squad Session";
   const hostName = event?.host_name || "Squad Organiser";
-  const eventDate = event?.event_date || "Upcoming Session";
+  const eventDate = formatSaEventDate(event?.event_date, {
+    fallback: "Upcoming Session",
+  });
   const locationName = event?.location_name || "South Africa";
 
   const minTierPrice =

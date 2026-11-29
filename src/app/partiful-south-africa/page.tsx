@@ -6,7 +6,7 @@ import { CheckCircle2, ArrowRight, ShieldCheck, Zap, Sparkles } from "lucide-rea
 
 export const metadata: Metadata = {
   title:
-    "Partiful & Luma Alternative South Africa — PullThru (ZAR, PayShap & Capitec PayMe)",
+    "Partiful & Luma Alternative South Africa (ZAR, PayShap & Capitec PayMe)",
   description:
     "Looking for Partiful or Luma in South Africa? PullThru lets you create a 15-second WhatsApp RSVP & chip-in link with ZAR pricing, Direct PayShap, Capitec PayMe, and a Bring-'n-Bak checklist.",
   alternates: {
@@ -128,7 +128,7 @@ export default function PartifulSouthAfricaPage() {
               <tr>
                 <td className="py-3.5 pr-4 font-semibold">ZAR Chip-In &amp; Cost Splitting</td>
                 <td className="py-3.5 px-4 font-bold text-[#007749] bg-emerald-50/40">
-                  ✓ PayShap, Capitec PayMe, Apple Pay &amp; Cards
+                  ✓ PayShap, Capitec PayMe, EFT &amp; Cash (R0 Fee)
                 </td>
                 <td className="py-3.5 px-4 text-[#64748B]">✕ US Venmo / CashApp only</td>
                 <td className="py-3.5 pl-4 text-[#64748B]">✕ US Stripe (No PayShap / Capitec)</td>

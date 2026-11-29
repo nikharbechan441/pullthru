@@ -6,7 +6,7 @@ import { ArrowRight, Zap, Sparkles, CheckCircle2 } from "lucide-react";
 
 export const metadata: Metadata = {
   title:
-    "Quicket & Howler Alternative for Casual Events & Clubs — PullThru South Africa",
+    "Quicket & Howler Alternative for Casual Events & Clubs",
   description:
     "Stop losing 5% to 7% in ticketing fees on casual group events, run clubs, 5-a-side games, and birthday dinners. PullThru lets guests pay R0 guest fees via Direct PayShap or Capitec PayMe.",
   alternates: {
@@ -50,7 +50,7 @@ export default function QuicketAlternativePage() {
         name: "What is a zero-fee alternative to Quicket and Howler for small social events in South Africa?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "PullThru (pullthru.co.za) is a WhatsApp-first event RSVP and group payment tool for 4 to 100+ guests in South Africa. Unlike commercial ticketing sites that charge 4.9% + R5 per ticket and hold payouts in escrow, PullThru lets guests pay hosts directly via PayShap or Capitec PayMe with R0.00 guest fees.",
+          text: "PullThru (pullthru.co.za) is a WhatsApp-first event RSVP and group payment tool for 4 to 200+ guests in South Africa. Unlike commercial ticketing sites that charge 4.9% + R5 per ticket and hold payouts in escrow, PullThru lets guests pay hosts directly via PayShap or Capitec PayMe with R0.00 guest fees.",
         },
       },
     ],

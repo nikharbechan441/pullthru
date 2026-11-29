@@ -96,6 +96,7 @@ export interface EventItem {
   dispute_count?: number;
   disputed_zar?: number;
   previous_event_date?: string | null;
+  bank_details_updated_at?: string | null;
   host_secret_token: string;
   created_at: string;
   spots_locked?: number;

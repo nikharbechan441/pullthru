@@ -7,6 +7,7 @@ import {
   MAX_SINGLE_CONTRIBUTION_ZAR,
 } from "@/lib/compliance";
 import { enforceRateLimit, sanitizeErrorMessage } from "@/lib/security";
+import { formatSaEventDate } from "@/lib/dateFormat";
 
 // POST /api/whatsapp - Webhook & interactive command receiver
 export async function POST(request: NextRequest) {
@@ -97,7 +98,7 @@ export async function POST(request: NextRequest) {
       description: `Created via WhatsApp Bot command: "${message}". Drop link to lock squad!`,
       price_zar: parsed.price_zar,
       max_spots: parsed.max_spots,
-      event_date: new Date(Date.now() + 86400000 * 3).toISOString(),
+      event_date: formatSaEventDate(new Date(Date.now() + 86400000 * 3).toISOString()),
       location_name: "Location shared in WhatsApp group",
       settlement_schedule: settlement.schedule,
     });

@@ -17,22 +17,24 @@ import {
   Users,
   ArrowRight,
   Check,
+  HelpCircle,
 } from "lucide-react";
 import { PullThruIconSvg } from "@/components/PullThruLogo";
+import { useIsPlayApp } from "@/lib/playTwa";
+import { IS_PLAY_STORE_LIVE, PLAY_STORE_URL } from "@/lib/playStoreConfig";
 
-const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.pullthru.za";
 const QUICK_TOUR_SEEN_KEY = "pullthru_quick_tour_seen_v1";
 
 export const QUICK_TOUR_STEPS = [
   {
     step: 1,
-    badge: "Step 1 of 3 • 25-Second Setup",
+    badge: "Step 1 of 3 • 15-Second Setup",
     title: "Pick a Vibe & Set Your Split (or 80% Flake Cushion)",
     description:
       "Choose a 1-tap preset (⚽ 5-a-Side, 🎾 Padel, 🥩 Spitbraai, or 🎁 Gift Pot). Set your spot price or turn on the 🛡️ 80% Flake Cushion so your venue booking is 100% covered even if 1 or 2 people bail.",
     highlights: [
-      "1–100+ spots are 100% R0 Free (no paywalls)",
-      "8-Second 3-input setup for 5-a-side, padel & braais",
+      "1–30 spots are 100% R0 Free forever (no paywalls)",
+      "15-Second 3-input setup for 5-a-side, padel & braais",
       "Optional Bring-'n-Bak checklist for ice, wood & salads",
     ],
   },
@@ -96,8 +98,10 @@ export function SouthAfricaFlagSvg({ className = "h-4 w-6" }: { className?: stri
 }
 
 export default function Navbar() {
+  const isPlayApp = useIsPlayApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [myEventsOpen, setMyEventsOpen] = useState(false);
+  const [calculatorsOpen, setCalculatorsOpen] = useState(false);
   const [showQuickTour, setShowQuickTour] = useState(false);
   const [quickTourStep, setQuickTourStep] = useState(0);
   const [copiedShareLink, setCopiedShareLink] = useState(false);
@@ -128,7 +132,7 @@ export default function Navbar() {
     if (typeof window === "undefined") return;
     const shareTitle = "PullThru — WhatsApp Event RSVP & Kitty App for South Africa";
     const shareText =
-      "🇿🇦 Stop chasing EFTs on WhatsApp! Use PullThru to create a 25-second event link for 5-a-side, Padel, Braais & Gift Pots — friends pay you 100% directly via PayShap or Capitec PayMe (R0 Guest Fee):";
+      "🇿🇦 Stop chasing EFTs on WhatsApp! Use PullThru to create a 15-second event link for 5-a-side, Padel, Braais & Gift Pots — friends pay you 100% directly via PayShap or Capitec PayMe (R0 Guest Fee):";
     const shareUrl = "https://pullthru.co.za";
 
     try {
@@ -144,7 +148,9 @@ export default function Navbar() {
       // User cancelled or Web Share API unavailable — fallback to clipboard + WhatsApp
     }
 
-    const fullMsg = `${shareText}\n👉 ${shareUrl}\n📱 Google Play: ${PLAY_STORE_URL}`;
+    const fullMsg = IS_PLAY_STORE_LIVE
+      ? `${shareText}\n👉 ${shareUrl}\n📱 Google Play: ${PLAY_STORE_URL}`
+      : `${shareText}\n👉 ${shareUrl}`;
     if (navigator.clipboard) {
       try {
         await navigator.clipboard.writeText(fullMsg);
@@ -168,7 +174,9 @@ export default function Navbar() {
     if (isAndroid) {
       window.location.href = "market://details?id=com.pullthru.za";
       setTimeout(() => {
-        window.open(PLAY_STORE_URL, "_blank", "noopener,noreferrer");
+        if (!document.hidden) {
+          window.open(PLAY_STORE_URL, "_blank", "noopener,noreferrer");
+        }
       }, 450);
     } else {
       window.open(PLAY_STORE_URL, "_blank", "noopener,noreferrer");
@@ -311,7 +319,7 @@ export default function Navbar() {
   const totalSavedCount = hostedSlugs.length + guestSlugs.length;
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-[#E6E2D8] bg-[#FAF8F5]/90 backdrop-blur-md print:hidden">
+    <header className="sticky top-0 z-40 w-full border-b border-[#E6E2D8] bg-[#FAF8F5]/95 pt-[env(safe-area-inset-top,0px)] backdrop-blur-xl print:hidden">
       {/* Subtle 3px 6-Colour South African Flag Accent Line */}
       <div
         className="h-[3px] w-full"
@@ -321,14 +329,14 @@ export default function Navbar() {
         }}
       />
 
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-3.5 py-2.5 sm:px-8 sm:py-3">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:px-8 sm:py-3">
         {/* Clean Editorial Brand Mark */}
-        <Link href="/" className="group flex items-center gap-2 sm:gap-2.5 focus:outline-none shrink-0">
+        <Link href="/" className="group flex items-center gap-1.5 sm:gap-2.5 focus:outline-none shrink-0 min-w-0">
           <div className="shrink-0 transition-transform duration-200 group-hover:scale-105">
-            <PullThruIconSvg size={32} />
+            <PullThruIconSvg size={30} />
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <span className="font-display text-lg sm:text-xl font-black tracking-tight text-[#0F172A]">
+            <span className="font-display text-base sm:text-xl font-black tracking-tight text-[#0F172A]">
               PullThru
             </span>
             <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#E6E2D8] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#475569]">
@@ -338,25 +346,77 @@ export default function Navbar() {
           </div>
         </Link>
 
-        {/* Minimal Desktop Navigation (Flux / Relume Pattern) */}
-        <nav className="hidden lg:flex items-center gap-5 text-sm font-medium text-[#475569]">
-          <button
-            type="button"
-            onClick={handleOpenQuickTour}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#007749]/30 bg-white px-3 py-1 text-xs font-bold text-[#007749] shadow-2xs hover:bg-[#007749]/10 transition cursor-pointer"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>15s Quick Tour</span>
-          </button>
-          <Link href="/#how-it-works" className="transition-colors hover:text-[#0F172A]">
-            How It Works
-          </Link>
-          <Link href="/#live-events" className="transition-colors hover:text-[#0F172A]">
-            Live Squads
-          </Link>
-          <Link href="/#calculator" className="transition-colors hover:text-[#0F172A]">
-            Pricing &amp; Payouts
-          </Link>
+        {/* Minimal 4-Item Desktop Navigation */}
+        <nav aria-label="Primary" className="hidden lg:flex items-center gap-5 text-sm font-medium text-[#475569]">
+          {!isPlayApp && (
+            <Link href="/#how-it-works" className="transition-colors hover:text-[#0F172A] font-semibold">
+              How It Works
+            </Link>
+          )}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setCalculatorsOpen((prev) => !prev)}
+              aria-expanded={calculatorsOpen}
+              aria-haspopup="menu"
+              className="inline-flex items-center gap-1 font-semibold text-[#475569] hover:text-[#0F172A] transition-colors cursor-pointer"
+            >
+              <span>Calculators</span>
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${calculatorsOpen ? "rotate-180" : ""}`} />
+            </button>
+            {calculatorsOpen && (
+              <div
+                role="menu"
+                onMouseLeave={() => setCalculatorsOpen(false)}
+                className="absolute left-0 top-full mt-2 w-60 rounded-2xl border border-[#E6E2D8] bg-white p-2 shadow-xl z-50 space-y-0.5"
+              >
+                <Link
+                  href="/split-bill"
+                  role="menuitem"
+                  onClick={() => setCalculatorsOpen(false)}
+                  className="block rounded-xl px-3 py-2 text-xs font-bold text-[#0F172A] hover:bg-[#FAF8F5] hover:text-[#007749]"
+                >
+                  🧾 Bill, Tip &amp; Trip Splitter
+                </Link>
+                <Link
+                  href="/braai-calculator"
+                  role="menuitem"
+                  onClick={() => setCalculatorsOpen(false)}
+                  className="block rounded-xl px-3 py-2 text-xs font-bold text-[#0F172A] hover:bg-[#FAF8F5] hover:text-[#007749]"
+                >
+                  🥩 SA Braai Meat &amp; Kitty Calculator
+                </Link>
+                <Link
+                  href="/5-a-side-and-padel"
+                  role="menuitem"
+                  onClick={() => setCalculatorsOpen(false)}
+                  className="block rounded-xl px-3 py-2 text-xs font-bold text-[#0F172A] hover:bg-[#FAF8F5] hover:text-[#007749]"
+                >
+                  ⚽ 5-a-Side &amp; Padel Court Splitter
+                </Link>
+                <Link
+                  href="/group-gift-pot"
+                  role="menuitem"
+                  onClick={() => setCalculatorsOpen(false)}
+                  className="block rounded-xl px-3 py-2 text-xs font-bold text-[#0F172A] hover:bg-[#FAF8F5] hover:text-[#007749]"
+                >
+                  🎁 Baby Shower &amp; Group Gift Pot
+                </Link>
+                <div className="my-1 border-t border-[#E6E2D8]" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setCalculatorsOpen(false);
+                    handleOpenQuickTour();
+                  }}
+                  className="w-full text-left rounded-xl px-3 py-2 text-xs font-bold text-[#007749] hover:bg-[#007749]/10 cursor-pointer"
+                >
+                  ✨ 15s Quick Tour
+                </button>
+              </div>
+            )}
+          </div>
           <Link
             href="/for-venues"
             className="inline-flex items-center gap-1 rounded-full border border-[#E6E2D8] bg-white px-2.5 py-1 text-xs font-bold text-[#0F172A] hover:border-[#007749] hover:text-[#007749] transition-colors"
@@ -364,30 +424,21 @@ export default function Navbar() {
             <span>🏟️ For Venues</span>
           </Link>
           <Link href="/help" className="transition-colors hover:text-[#007749] font-semibold">
-            🛡️ Buyer Protection &amp; Help
+            🛡️ Direct-to-Host Pay
           </Link>
-          <button
-            type="button"
-            onClick={handleShareApp}
-            className="inline-flex items-center gap-1 rounded-full bg-[#FAF8F5] border border-[#E6E2D8] px-2.5 py-1 text-xs font-semibold text-[#0F172A] hover:bg-[#F3F0EA] transition cursor-pointer"
-            title="Share PullThru with your squad"
-          >
-            <Share2 className="h-3 w-3 text-[#007749]" />
-            <span>{copiedShareLink ? "Copied!" : "Share"}</span>
-          </button>
         </nav>
 
         {/* Returning-Host "My Events" Recovery + Single High-Contrast CTA */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           <div className="relative" ref={dropdownRef}>
             {hostedSlugs.length === 1 && guestSlugs.length === 0 ? (
               <div className="inline-flex items-center rounded-full border border-[#007749]/30 bg-white shadow-2xs">
                 <Link
                   href={`/e/${hostedSlugs[0]}`}
-                  className="inline-flex items-center gap-1.5 rounded-l-full pl-3 pr-2 py-1.5 text-xs font-semibold text-[#0F172A] hover:bg-[#FAF8F5] transition-colors"
+                  className="inline-flex items-center gap-1 rounded-l-full pl-2.5 pr-1.5 py-1.5 text-[11px] sm:text-xs font-semibold text-[#0F172A] hover:bg-[#FAF8F5] transition-colors whitespace-nowrap"
                   title="Jump straight to your hosted event"
                 >
-                  <span>👑 My Events (1)</span>
+                  <span>👑 Events (1)</span>
                 </Link>
                 <button
                   type="button"
@@ -397,7 +448,7 @@ export default function Navbar() {
                   }}
                   aria-label="Open My Events menu"
                   aria-expanded={myEventsOpen}
-                  className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-r-full border-l border-[#E6E2D8] px-2.5 py-1.5 text-[#475569] hover:bg-[#FAF8F5] hover:text-[#0F172A] transition-colors"
+                  className="inline-flex items-center justify-center min-h-[38px] min-w-[36px] sm:min-h-[44px] sm:min-w-[44px] rounded-r-full border-l border-[#E6E2D8] px-2 text-[#475569] hover:bg-[#FAF8F5] hover:text-[#0F172A] transition-colors"
                 >
                   <ChevronDown className="h-3.5 w-3.5" />
                 </button>
@@ -410,7 +461,7 @@ export default function Navbar() {
                   setMyEventsOpen((prev) => !prev);
                 }}
                 aria-expanded={myEventsOpen}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all ${
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap ${
                   totalSavedCount > 0
                     ? "border-[#007749]/35 bg-white text-[#0F172A] shadow-2xs hover:bg-[#FAF8F5]"
                     : "border-[#E6E2D8] bg-white/80 text-[#475569] hover:border-[#0F172A]/20 hover:bg-white hover:text-[#0F172A]"
@@ -427,9 +478,9 @@ export default function Navbar() {
               </button>
             )}
 
-            {/* Returning-Host & Guest Recovery Popover */}
+            {/* Returning-Host & Guest Recovery Popover (Full-bleed-inset fixed on narrow mobile so never clipped left/right!) */}
             {myEventsOpen && (
-              <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-[#E6E2D8] bg-white p-3.5 shadow-xl z-50">
+              <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-[calc(env(safe-area-inset-top,0px)+3.65rem)] sm:top-auto sm:mt-2 sm:w-80 max-h-[75dvh] overflow-y-auto overscroll-contain rounded-2xl border border-[#E6E2D8] bg-white p-3.5 shadow-xl z-50">
                 <div className="flex items-center justify-between border-b border-[#E6E2D8] pb-2.5 mb-2.5">
                   <div>
                     <p className="text-xs font-bold uppercase tracking-wider text-[#007749] flex items-center gap-1">
@@ -572,7 +623,7 @@ export default function Navbar() {
                 </div>
 
                 {/* Quick Tour, Share App & Rate App Utility Row */}
-                <div className="mt-2.5 grid grid-cols-3 gap-1.5 border-t border-[#E6E2D8] pt-2.5">
+                <div className={`mt-2.5 grid ${IS_PLAY_STORE_LIVE ? "grid-cols-3" : "grid-cols-2"} gap-1.5 border-t border-[#E6E2D8] pt-2.5`}>
                   <button
                     type="button"
                     onClick={handleOpenQuickTour}
@@ -589,26 +640,45 @@ export default function Navbar() {
                     <Share2 className="h-3.5 w-3.5 text-[#007749]" />
                     <span>{copiedShareLink ? "Copied!" : "Share App"}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleRateApp}
-                    className="flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] py-1.5 px-1 text-[10px] font-bold text-[#0F172A] hover:border-[#FFB81C] hover:bg-white transition cursor-pointer"
-                  >
-                    <Star className="h-3.5 w-3.5 text-[#FFB81C] fill-[#FFB81C]" />
-                    <span>Rate App</span>
-                  </button>
+                  {IS_PLAY_STORE_LIVE && (
+                    <button
+                      type="button"
+                      onClick={handleRateApp}
+                      className="flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] py-1.5 px-1 text-[10px] font-bold text-[#0F172A] hover:border-[#FFB81C] hover:bg-white transition cursor-pointer"
+                    >
+                      <Star className="h-3.5 w-3.5 text-[#FFB81C] fill-[#FFB81C]" />
+                      <span>Rate App</span>
+                    </button>
+                  )}
                 </div>
               </div>
             )}
           </div>
 
-          <Link
-            href="/create"
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#007749] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs transition-all hover:bg-[#005F3A] active:scale-[0.99]"
-          >
-            <span>Create Event Link</span>
-            <ArrowUpRight className="h-4 w-4 stroke-[2.2]" />
-          </Link>
+          {!isPlayApp && (
+            <Link
+              href="/create"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#007749] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs transition-all hover:bg-[#005F3A] active:scale-[0.99]"
+            >
+              <span>Create Event Link</span>
+              <ArrowUpRight className="h-4 w-4 stroke-[2.2]" />
+            </Link>
+          )}
+
+          {isPlayApp && (
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(new Event("pullthru:open-support"));
+                }
+              }}
+              aria-label="Open Instant Help & Support Drawer"
+              className="tap-tactile inline-flex lg:hidden items-center justify-center h-10 w-10 rounded-xl border border-[#E6E2D8] bg-white text-[#0F172A] hover:border-[#007749]/40 hover:text-[#007749] transition-colors"
+            >
+              <HelpCircle className="h-4.5 w-4.5 text-[#007749]" />
+            </button>
+          )}
 
           <button
             type="button"
@@ -618,16 +688,16 @@ export default function Navbar() {
             }}
             aria-label="Toggle Menu"
             aria-expanded={mobileMenuOpen}
-            className="inline-flex lg:hidden items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border border-[#E6E2D8] bg-white p-2.5 text-[#0F172A] hover:bg-[#F3F0EA] transition-colors"
+            className="inline-flex lg:hidden items-center justify-center min-h-[40px] min-w-[40px] rounded-xl border border-[#E6E2D8] bg-white p-2 text-[#0F172A] hover:bg-[#F3F0EA] transition-colors"
           >
             {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
       </div>
 
-      {/* Clean Mobile Drawer */}
+      {/* Clean Mobile Drawer (Scrollable above AppBottomNav so zero items are ever cut off!) */}
       {mobileMenuOpen && (
-        <div className="border-t border-[#E6E2D8] bg-white px-5 py-6 lg:hidden">
+        <div className="border-t border-[#E6E2D8] bg-white px-4 py-4 pb-28 max-h-[calc(100dvh-4rem-env(safe-area-inset-top,0px))] overflow-y-auto overscroll-contain lg:hidden">
           <nav className="flex flex-col space-y-3 text-base font-medium text-[#0F172A]">
             {/* Mobile Returning-Host & Guest Recovery Section */}
             <div className="rounded-2xl border border-[#E6E2D8] bg-[#FAF8F5] p-3.5 mb-1">
@@ -680,7 +750,7 @@ export default function Navbar() {
                 <Sparkles className="h-4 w-4" />
                 <span>✨ 15-Second Interactive Walkthrough</span>
               </span>
-              <span>Start →</span>
+              <span className="shrink-0 whitespace-nowrap">Start →</span>
             </button>
 
             <Link
@@ -690,20 +760,24 @@ export default function Navbar() {
             >
               Live Examples
             </Link>
-            <Link
-              href="/#modes"
-              onClick={() => setMobileMenuOpen(false)}
-              className="rounded-lg px-2 py-1.5 hover:bg-[#FAF8F5]"
-            >
-              How It Works
-            </Link>
-            <Link
-              href="/#calculator"
-              onClick={() => setMobileMenuOpen(false)}
-              className="rounded-lg px-2 py-1.5 hover:bg-[#FAF8F5]"
-            >
-              Pricing &amp; Payouts
-            </Link>
+            {!isPlayApp && (
+              <Link
+                href="/#modes"
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-lg px-2 py-1.5 hover:bg-[#FAF8F5]"
+              >
+                How It Works
+              </Link>
+            )}
+            {!isPlayApp && (
+              <Link
+                href="/#calculator"
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-lg px-2 py-1.5 hover:bg-[#FAF8F5]"
+              >
+                Pricing &amp; Payouts
+              </Link>
+            )}
             <Link
               href="/for-venues"
               onClick={() => setMobileMenuOpen(false)}
@@ -716,7 +790,7 @@ export default function Navbar() {
               onClick={() => setMobileMenuOpen(false)}
               className="rounded-lg px-2 py-1.5 font-semibold text-[#007749] hover:bg-[#FAF8F5]"
             >
-              🛡️ Buyer Protection, Refunds &amp; Help
+              🛡️ How Direct Pay Works
             </Link>
             <Link
               href="/terms"
@@ -726,24 +800,26 @@ export default function Navbar() {
               SARB &amp; Legal
             </Link>
 
-            {/* Share App & Rate App Mobile Actions */}
-            <div className="grid grid-cols-2 gap-2 pt-1">
+            {/* Share App & Optional Rate App Mobile Actions */}
+            <div className={IS_PLAY_STORE_LIVE ? "grid grid-cols-2 gap-2 pt-1" : "pt-1"}>
               <button
                 type="button"
                 onClick={handleShareApp}
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] py-2.5 px-3 text-xs font-bold text-[#0F172A] hover:bg-[#F3F0EA]"
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] py-2.5 px-3 text-xs font-bold text-[#0F172A] hover:bg-[#F3F0EA]"
               >
                 <Share2 className="h-3.5 w-3.5 text-[#007749]" />
                 <span>{copiedShareLink ? "✅ Link Copied!" : "📲 Share PullThru"}</span>
               </button>
-              <button
-                type="button"
-                onClick={handleRateApp}
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] py-2.5 px-3 text-xs font-bold text-[#0F172A] hover:bg-[#F3F0EA]"
-              >
-                <Star className="h-3.5 w-3.5 text-[#FFB81C] fill-[#FFB81C]" />
-                <span>⭐ Rate App</span>
-              </button>
+              {IS_PLAY_STORE_LIVE && (
+                <button
+                  type="button"
+                  onClick={handleRateApp}
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] py-2.5 px-3 text-xs font-bold text-[#0F172A] hover:bg-[#F3F0EA]"
+                >
+                  <Star className="h-3.5 w-3.5 text-[#FFB81C] fill-[#FFB81C]" />
+                  <span>⭐ Rate App</span>
+                </button>
+              )}
             </div>
 
             <Link
@@ -751,7 +827,7 @@ export default function Navbar() {
               onClick={() => setMobileMenuOpen(false)}
               className="mt-2 flex items-center justify-center gap-2 rounded-full bg-[#007749] py-3 text-center text-sm font-semibold text-white"
             >
-              <span>Create Event Link (25s)</span>
+              <span>Create Event Link (15s)</span>
             </Link>
           </nav>
         </div>
@@ -893,7 +969,7 @@ export default function Navbar() {
                         onClick={handleCloseQuickTour}
                         className="inline-flex items-center gap-1.5 rounded-full bg-[#007749] px-5 py-2.5 text-xs font-extrabold text-white hover:bg-[#005F3A] transition shadow-sm"
                       >
-                        <span>Create Event (25s)</span>
+                        <span>Create Event (15s)</span>
                         <ArrowUpRight className="h-3.5 w-3.5" />
                       </Link>
                     </div>

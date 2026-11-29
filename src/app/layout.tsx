@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import AppInstallNotification from "@/components/AppInstallNotification";
 import AppBottomNav from "@/components/AppBottomNav";
+import Footer from "@/components/Footer";
 import SplashScreen from "@/components/SplashScreen";
 import ZeroTouchSupportWidget from "@/components/ZeroTouchSupportWidget";
 import "./globals.css";
@@ -22,7 +23,7 @@ export const metadata: Metadata = {
     template: "%s | PullThru South Africa",
   },
   description:
-    "See who's actually pulling through. Create an 8-second WhatsApp roll-call & chip-in link for 5-a-side soccer, Padel, Spitbraais & Group Gift Pots in South Africa. Free forever for squads up to 30+ spots with Bring-'n-Bak checklist and R0 guest fees via Direct PayShap.",
+    "See who's actually pulling through. Create a 15-second WhatsApp roll-call & chip-in link for 5-a-side soccer, Padel, Spitbraais & Group Gift Pots in South Africa. Free forever for squads up to 30 spots with Bring-'n-Bak checklist and R0 guest fees via Direct PayShap.",
   keywords: [
     "PullThru",
     "WhatsApp event RSVP South Africa",
@@ -60,16 +61,16 @@ export const metadata: Metadata = {
   openGraph: {
     title: "PullThru — See who's actually pulling through",
     description:
-      "25-second WhatsApp links for 5-a-side, Padel, Braais & Gift Pots in South Africa. Guests pay hosts directly via PayShap or Capitec PayMe (R0 Guest Fee).",
+      "15-second WhatsApp links for 5-a-side, Padel, Braais & Gift Pots in South Africa. Guests pay hosts directly via PayShap or Capitec PayMe (R0 Guest Fee).",
     url: "https://pullthru.co.za",
     siteName: "PullThru",
     locale: "en_ZA",
     type: "website",
     images: [
       {
-        url: "/feature-graphic.png",
-        width: 1024,
-        height: 500,
+        url: "/og-card-1200x630.png",
+        width: 1200,
+        height: 630,
         alt: "PullThru — Stop chasing EFTs. Get paid before kickoff.",
       },
     ],
@@ -80,8 +81,8 @@ export const metadata: Metadata = {
     creator: "@pullthruza",
     title: "PullThru — See who's actually pulling through",
     description:
-      "25-second WhatsApp links for 5-a-side, Padel, Braais & Gift Pots in South Africa.",
-    images: ["/feature-graphic.png"],
+      "15-second WhatsApp links for 5-a-side, Padel, Braais & Gift Pots in South Africa.",
+    images: ["/og-card-1200x630.png"],
   },
   appleWebApp: {
     capable: true,
@@ -122,17 +123,9 @@ const jsonLdSchema = {
       operatingSystem: "Web, Android, iOS",
       inLanguage: "en-ZA",
       description:
-        "South Africa's 25-second WhatsApp event RSVP and group payment kitty link for 5-a-side soccer, Padel, Spitbraais, Run Clubs, and Group Gift Pots with direct PayShap, Capitec PayMe, and Instant POP verification.",
+        "South Africa's 15-second WhatsApp event RSVP and group payment kitty link for 5-a-side soccer, Padel, Spitbraais, Run Clubs, and Group Gift Pots with direct PayShap, Capitec PayMe, and Instant POP verification.",
       publisher: {
         "@id": "https://pullthru.co.za/#organization",
-      },
-      aggregateRating: {
-        "@type": "AggregateRating",
-        "@id": "https://pullthru.co.za/#aggregaterating",
-        ratingValue: "4.9",
-        reviewCount: "128",
-        bestRating: "5",
-        worstRating: "1",
       },
       featureList: [
         "Direct PayShap & Capitec PayMe R0 Guest Fee Clearing",
@@ -148,7 +141,7 @@ const jsonLdSchema = {
           name: "Free Squad Tier",
           price: "0",
           priceCurrency: "ZAR",
-          description: "Free forever for squads up to 30+ spots and free social RSVPs with Bring-'n-Bak checklist.",
+          description: "Free forever for squads up to 30 spots and free social RSVPs with Bring-'n-Bak checklist.",
         },
       ],
       potentialAction: [
@@ -163,7 +156,7 @@ const jsonLdSchema = {
         },
         {
           "@type": "CreateAction",
-          name: "Create a 25-Second WhatsApp PayShap & Capitec Event or Kitty Link",
+          name: "Create a 15-Second WhatsApp PayShap & Capitec Event or Kitty Link",
           target: {
             "@type": "EntryPoint",
             urlTemplate:
@@ -183,6 +176,7 @@ export default function RootLayout({
   return (
     <html
       lang="en-ZA"
+      suppressHydrationWarning
       style={
         {
           "--font-display": "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
@@ -202,8 +196,13 @@ export default function RootLayout({
           rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
         />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var s=window.location.search||"";var u=navigator.userAgent||"";var r=document.referrer||"";if(s.indexOf("source=play_twa")!==-1||/PullThruAndroidApp/i.test(u)||r.indexOf("android-app://com.pullthru.za")===0||sessionStorage.getItem("isPlayApp")==="1"){document.documentElement.dataset.playApp="1";sessionStorage.setItem("isPlayApp","1");}}catch(e){}`,
+          }}
+        />
       </head>
-      <body className="min-h-screen bg-[#FAF8F5] text-[#0F172A] antialiased selection:bg-[#007749] selection:text-white pb-16 md:pb-0">
+      <body className="min-h-screen bg-[#FAF8F5] text-[#0F172A] antialiased selection:bg-[#007749] selection:text-white pb-24 md:pb-0">
         <script
           id="pullthru-schema-graph"
           type="application/ld+json"
@@ -211,7 +210,10 @@ export default function RootLayout({
         />
         <SplashScreen />
         <AppInstallNotification />
-        {children}
+        <div className="w-full max-w-full overflow-x-clip">
+          {children}
+        </div>
+        <Footer />
         <ZeroTouchSupportWidget />
         <AppBottomNav />
       </body>

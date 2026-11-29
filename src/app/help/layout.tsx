@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Help Centre, Buyer Protection & Spot-Swap Guide",
+  title: "Help Centre, How Direct Pay Works & Spot-Swap Guide",
   description:
     "How PullThru protects South African event hosts and guests: Direct PayShap & Capitec PayMe zero-custody clearing (R0 guest fees), 1-tap WhatsApp Spot-Swaps, Pass Recovery, and rain-out refund rules.",
   alternates: {

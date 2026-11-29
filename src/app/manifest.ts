@@ -6,8 +6,8 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "PullThru.co.za — SA WhatsApp Event RSVP & Kitty",
     short_name: "PullThru",
     description:
-      "Drop a 25-second link in your WhatsApp group for 5-a-Side Soccer, Padel, Spitbraais, Baby Showers, or Run Clubs. Direct PayShap & Capitec PayMe clearing with R0 guest fees.",
-    start_url: "/",
+      "Drop a 15-second link in your WhatsApp group for 5-a-Side Soccer, Padel, Spitbraais, Baby Showers, or Run Clubs. Direct PayShap & Capitec PayMe clearing with R0 guest fees.",
+    start_url: "/?source=play_twa",
     scope: "/",
     display: "standalone",
     orientation: "portrait",
@@ -16,6 +16,14 @@ export default function manifest(): MetadataRoute.Manifest {
     categories: ["finance", "social", "lifestyle", "sports"],
     lang: "en-ZA",
     dir: "ltr",
+    prefer_related_applications: false,
+    related_applications: [
+      {
+        platform: "play",
+        id: "com.pullthru.za",
+        url: "https://play.google.com/store/apps/details?id=com.pullthru.za",
+      },
+    ],
     icons: [
       {
         src: "/icon.svg",
@@ -24,10 +32,16 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "any",
       },
       {
-        src: "/icon.svg",
+        src: "/icon-512.png",
+        sizes: "192x192",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/icon-512.png",
         sizes: "512x512",
-        type: "image/svg+xml",
-        purpose: "maskable",
+        type: "image/png",
+        purpose: "any",
       },
       {
         src: "/icon-512.png",
@@ -38,9 +52,9 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       {
-        name: "Create Event Link (25s)",
+        name: "Create Event Link (15s)",
         short_name: "New Link",
-        description: "Create a new WhatsApp Event or Kitty link in 25 seconds",
+        description: "Create a new WhatsApp Event or Kitty link in 15 seconds",
         url: "/create",
       },
       {

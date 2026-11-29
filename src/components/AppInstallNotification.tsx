@@ -3,14 +3,14 @@
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import { X, Smartphone, ArrowRight, Bell } from "lucide-react";
+import { detectPlayTwaSync } from "@/lib/playTwa";
+import { IS_PLAY_STORE_LIVE, PLAY_STORE_URL } from "@/lib/playStoreConfig";
 
 const STORAGE_KEY = "pullthru_app_notif_dismissed_v1";
-const PLAY_STORE_URL =
-  "https://play.google.com/store/apps/details?id=com.pullthru.za";
 
-// Strictly default to DISABLED to enforce the CEO & UX "Zero Browser Install Popups" guarantee.
-// Only enabled if explicitly toggled via NEXT_PUBLIC_ENABLE_INSTALL_PROMPT="true"
-const IS_PROMPT_ENABLED = process.env.NEXT_PUBLIC_ENABLE_INSTALL_PROMPT === "true";
+// Strictly default to DISABLED unless Play Store is live AND install prompt flag is explicitly enabled
+const IS_PROMPT_ENABLED =
+  IS_PLAY_STORE_LIVE && process.env.NEXT_PUBLIC_ENABLE_INSTALL_PROMPT === "true";
 
 export default function AppInstallNotification() {
   const [isVisible, setIsVisible] = useState(false);
@@ -19,12 +19,12 @@ export default function AppInstallNotification() {
     if (!IS_PROMPT_ENABLED) return;
     if (typeof window === "undefined") return;
 
-    // 1. Do NOT show if user is already inside the native Capacitor app
+    // 1. Do NOT show if user is already inside the native Capacitor app or Play Store TWA
     const isNative = Boolean(
       (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
         ?.Capacitor?.isNativePlatform?.()
     );
-    if (isNative) return;
+    if (isNative || detectPlayTwaSync()) return;
 
     // 2. Do NOT show if the user has already seen and dismissed the single notification
     try {

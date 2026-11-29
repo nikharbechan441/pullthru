@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { calculateCheckoutSplit, formatZar } from "@/lib/fees";
+import { formatZar } from "@/lib/fees";
 import { triggerHaptic } from "@/lib/haptics";
 import { PullThruIconSvg } from "@/components/PullThruLogo";
 import { SouthAfricaFlagSvg } from "@/components/Navbar";
@@ -24,7 +24,6 @@ export default function Redesign3WhatsAppEditorial() {
   const [spotPriceZar, setSpotPriceZar] = useState<number>(150);
   const maxSpots = 10;
 
-  const split = calculateCheckoutSplit(spotPriceZar, 1);
   const hostBankBalanceZar = simulatedPaidCount * spotPriceZar;
   const hostTargetZar = maxSpots * spotPriceZar;
 
@@ -140,9 +139,9 @@ export default function Redesign3WhatsAppEditorial() {
                   <span>
                     Guest pays{" "}
                     <strong className="font-mono-num text-[#181512]">
-                      {formatZar(split.totalChargedZar)}
+                      {formatZar(spotPriceZar)}
                     </strong>{" "}
-                    via Capitec Pay / Apple Pay
+                    (R0 fee) via Direct PayShap / Capitec PayMe
                   </span>
                   <span className="font-mono-num font-bold text-[#0B6E4F]">
                     10 Spots = {formatZar(hostTargetZar)} in your bank
@@ -301,7 +300,7 @@ export default function Redesign3WhatsAppEditorial() {
                       </div>
 
                       <p className="text-xs text-[#181512]">
-                        First 10 paid play. Tap above to lock in with Capitec Pay or Apple Pay ⚡
+                        First 10 paid play. Tap above to lock in via Direct PayShap or Capitec PayMe ⚡
                       </p>
                     </div>
 
@@ -315,7 +314,7 @@ export default function Redesign3WhatsAppEditorial() {
                       </div>
                       <div className="bg-white rounded-xl px-3 py-2 text-xs border border-black/5 flex items-center justify-between">
                         <span>
-                          <strong>Marco V</strong> locked in Spot #2 via Apple Pay
+                          <strong>Marco V</strong> locked in Spot #2 via PayShap
                         </span>
                         <CheckCheck className="h-3.5 w-3.5 text-[#0B6E4F]" />
                       </div>

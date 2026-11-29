@@ -49,9 +49,9 @@ const FLOODLIGHT_PRESETS: FloodlightPreset[] = [
     spotsCap: 10,
     spotsLocked: 9,
     podium: [
-      { rank: "#1 GOLD", name: "Siya K", time: "Locked in 11s", rail: "Capitec Pay" },
-      { rank: "#2 SILVER", name: "Marco V", time: "Locked in 19s", rail: "Apple Pay" },
-      { rank: "#3 BRONZE", name: "Tshepo M", time: "Locked in 28s", rail: "Capitec Pay" },
+      { rank: "#1 GOLD", name: "Siya K", time: "Locked in 11s", rail: "Capitec PayMe" },
+      { rank: "#2 SILVER", name: "Marco V", time: "Locked in 19s", rail: "PayShap" },
+      { rank: "#3 BRONZE", name: "Tshepo M", time: "Locked in 28s", rail: "Capitec PayMe" },
     ],
     bringItems: [
       { id: "b1", label: "⚽ Match Ball (Size 5)", claimedBy: "Siya K" },
@@ -71,8 +71,8 @@ const FLOODLIGHT_PRESETS: FloodlightPreset[] = [
     spotsCap: 4,
     spotsLocked: 3,
     podium: [
-      { rank: "#1 GOLD", name: "Willem B", time: "Locked in 8s", rail: "Apple Pay" },
-      { rank: "#2 SILVER", name: "Candice M", time: "Locked in 14s", rail: "Capitec Pay" },
+      { rank: "#1 GOLD", name: "Willem B", time: "Locked in 8s", rail: "PayShap" },
+      { rank: "#2 SILVER", name: "Candice M", time: "Locked in 14s", rail: "Capitec PayMe" },
       { rank: "#3 BRONZE", name: "Farouk P", time: "Locked in 22s", rail: "Instant EFT" },
     ],
     bringItems: [
@@ -92,8 +92,8 @@ const FLOODLIGHT_PRESETS: FloodlightPreset[] = [
     spotsLocked: 14,
     podium: [
       { rank: "#1 GOLD", name: "Riaan v.d.M", time: "Locked in 9s", rail: "FNB EFT" },
-      { rank: "#2 SILVER", name: "Sipho D", time: "Locked in 15s", rail: "Capitec Pay" },
-      { rank: "#3 BRONZE", name: "Francois d.T", time: "Locked in 24s", rail: "Apple Pay" },
+      { rank: "#2 SILVER", name: "Sipho D", time: "Locked in 15s", rail: "Capitec PayMe" },
+      { rank: "#3 BRONZE", name: "Francois d.T", time: "Locked in 24s", rail: "PayShap" },
     ],
     bringItems: [
       { id: "s1", label: "🔥 4x Bags Sekelbos Wood", claimedBy: "Riaan v.d.M" },
@@ -229,7 +229,7 @@ export default function Redesign2FloodlightScoreboard() {
 
             <p className="text-base sm:text-lg text-white/70 leading-relaxed">
               Every captain knows the Friday 4PM panic when 3 guys bail and you&apos;re stuck paying the venue out of your own pocket. Drop a PullThru link: players tap once with{" "}
-              <strong className="text-white">Capitec Pay or Apple Pay</strong>, and 100% of the turf fee lands in your bank.
+              <strong className="text-white">Direct PayShap or Capitec PayMe</strong>, and 100% of the turf fee lands in your bank with R0 guest fees.
             </p>
 
             {/* INTERACTIVE WHATSAPP 1-LINE COMMAND CONSOLE */}

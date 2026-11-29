@@ -27,12 +27,52 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* WCAG 2.2 Focus Visible Baseline */
+  :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--sa-green);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+    overscroll-behavior-y: none;
+    touch-action: pan-y pinch-zoom;
+  }
+
+  html[data-play-app="1"] .web-only-home {
+    display: none !important;
+  }
+
   body {
     background-color: var(--bg-primary);
     color: var(--ink-primary);
     font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
     line-height: 1.6;
-    overflow-x: hidden;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+    touch-action: pan-x pan-y pinch-zoom;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .overflow-x-auto {
+    touch-action: pan-x pan-y pinch-zoom;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -46,7 +86,7 @@
   }
 
   input[type="range"] {
-    touch-action: pan-y;
+    touch-action: none;
   }
 
   input[type="range"]::-webkit-slider-thumb {

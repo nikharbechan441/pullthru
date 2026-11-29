@@ -4,6 +4,8 @@ import React, { useState, useMemo, useEffect, useCallback, Suspense } from "reac
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import TurnstileWidget from "@/components/TurnstileWidget";
+import { useIsPlayApp } from "@/lib/playTwa";
 import { triggerHaptic } from "@/lib/haptics";
 import { reportFunnelStep } from "@/lib/telemetry";
 import { EventMode, EventTier, BringItem, ProFeeSplitMode } from "@/types/database";
@@ -160,7 +162,7 @@ const VIBE_PRESETS: VibePreset[] = [
     mode: "tiered",
     title: "Friday Office Nandos & Burger Run",
     description:
-      "Lock in your lunch order before 11:30 AM! Settle your exact meal via PayShap or Card in 10 seconds — zero hunting colleagues down for R95.",
+      "Lock in your lunch order before 11:30 AM! Settle your exact meal via PayShap or Cash in 10 seconds — zero hunting colleagues down for R95.",
     priceZar: 110,
     maxSpots: 25,
     targetPotZar: null,
@@ -488,6 +490,7 @@ function CreateEventForm() {
   ]);
   const [showSecretPinField, setShowSecretPinField] = useState<boolean>(false);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState<boolean>(false);
+  const [turnstileToken, setTurnstileToken] = useState<string>("");
   const [whatsappCommandInput, setWhatsappCommandInput] = useState<string>("");
   const [whatsappCommandFeedback, setWhatsappCommandFeedback] = useState<string | null>(null);
 
@@ -751,6 +754,11 @@ function CreateEventForm() {
       setTitle(titleParam.trim());
     }
 
+    const hostParam = searchParams?.get("host");
+    if (hostParam && hostParam.trim().length > 0) {
+      setHostName(hostParam.trim());
+    }
+
     const venueParam = searchParams?.get("venue");
     if (venueParam && venueParam.trim().length > 0) {
       const cleanVenue = venueParam.trim();
@@ -871,6 +879,7 @@ function CreateEventForm() {
   const [hideAmountsOnWall, setHideAmountsOnWall] = useState<boolean>(false);
   const [allowPaydayPromise, setAllowPaydayPromise] = useState<boolean>(false);
   const [allowCashOnArrival, setAllowCashOnArrival] = useState<boolean>(true);
+  const isPlayApp = useIsPlayApp();
 
   // Host Details & Direct Bank / PayShap Account
   const [hostName, setHostName] = useState<string>(DEFAULT_HOST_PROFILE.hostName);
@@ -1015,7 +1024,7 @@ function CreateEventForm() {
       `📍 ${locationName || "Venue"} • 🗓️ ${eventDate || "Date"}\n` +
       `${pricingSummary}\n` +
       `${descriptionSnippet}\n` +
-      `Lock your spot in 25 seconds via Direct PayShap / Capitec PayMe (R0 Guest Fee):\n` +
+      `Lock your spot in 15 seconds via Direct PayShap / Capitec PayMe (R0 Guest Fee):\n` +
       `👉 [Live link generated when you tap Publish below]`;
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(sample);
@@ -1027,11 +1036,14 @@ function CreateEventForm() {
   // Hydrate Returning Host Profile from localStorage on mount (scrubbing legacy demo pre-fills)
   useEffect(() => {
     try {
+      const hasExplicitHostParam = Boolean(searchParams?.get("host")?.trim());
       const raw = localStorage.getItem(HOST_PROFILE_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed.isCleared) {
-          setHostName("");
+          if (!hasExplicitHostParam) {
+            setHostName("");
+          }
           setHostPhone("");
           setSelectedBankCode("");
           setAccountNumber("");
@@ -1049,7 +1061,9 @@ function CreateEventForm() {
           const cleanAcc = savedAcc && !isLegacyDemoAcc ? savedAcc : "";
           const hasRealSavedProfile = Boolean(cleanName || cleanPhone || cleanAcc);
 
-          setHostName(cleanName);
+          if (!hasExplicitHostParam) {
+            setHostName(cleanName);
+          }
           setHostPhone(cleanPhone);
           if (
             hasRealSavedProfile &&
@@ -1551,6 +1565,9 @@ function CreateEventForm() {
         is_pro_boosted: false,
         pro_boost_reference: null,
         mandate_accepted: mandateAccepted,
+        consent_version: "2026-11-29",
+        consent_accepted_at: new Date().toISOString(),
+        turnstileToken: turnstileToken || undefined,
         venue_name: enableVenueSplit && venueName.trim() ? venueName.trim() : null,
         venue_deposit_zar:
           enableVenueSplit && venueDepositZar > 0 ? venueDepositZar : null,
@@ -1586,7 +1603,7 @@ function CreateEventForm() {
         localStorage.setItem(`pullthru_host_${slug}`, secretToken);
       }
 
-      router.push(`/e/${slug}?created=1&hostToken=${encodeURIComponent(secretToken)}`);
+      router.push(`/e/${slug}?created=1#host=${encodeURIComponent(secretToken)}`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Something went wrong. Please try again.";
       setSubmitError(msg);
@@ -1598,10 +1615,10 @@ function CreateEventForm() {
     <div className="min-h-screen bg-[#FAF8F5] text-[#0F172A]">
       <Navbar />
 
-      <main className="max-w-7xl mx-auto py-6 sm:py-8 px-5 sm:px-8">
+      <main className="max-w-7xl mx-auto pt-6 pb-28 sm:py-8 sm:pb-14 px-5 sm:px-8">
         <form onSubmit={handleSubmit} noValidate>
           {/* TOP COMPACT BAR */}
-          <section className="mb-6 bg-white rounded-2xl border border-[#E6E2D8] p-5 shadow-xs">
+          <section className={`bg-white rounded-2xl border border-[#E6E2D8] shadow-xs ${isPlayApp ? "mb-3.5 p-3.5 sm:p-5 sm:mb-6" : "mb-6 p-5"}`}>
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1615,13 +1632,15 @@ function CreateEventForm() {
                   </button>
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E6E2D8] bg-[#FAF8F5] px-3 py-0.5 text-[11px] font-semibold text-[#0F172A]">
                     <Zap className="h-3 w-3 text-[#FFB81C] fill-[#FFB81C]" />
-                    <span>Create your event link in 25 seconds</span>
+                    <span>Create your event link in 15 seconds</span>
                   </span>
-                  <span className="text-[11px] font-medium text-[#475569]">
-                    No app downloads • Paid straight to your bank
-                  </span>
+                  {!isPlayApp && (
+                    <span className="text-[11px] font-medium text-[#475569]">
+                      No app downloads • Paid straight to your bank
+                    </span>
+                  )}
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A] font-display">
+                <h1 className={`${isPlayApp ? "text-lg sm:text-3xl" : "text-2xl sm:text-3xl"} font-extrabold tracking-tight text-[#0F172A] font-display`}>
                   Drop a link in the WhatsApp group.{" "}
                   <span className="text-[#007749]">Get paid first.</span>
                 </h1>
@@ -1655,7 +1674,7 @@ function CreateEventForm() {
                     </button>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 no-scrollbar -mx-1 px-1 sm:flex-wrap sm:overflow-visible sm:mx-0 sm:px-0">
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 no-scrollbar mx-0 px-0 sm:flex-wrap sm:overflow-visible">
                   {VIBE_PRESETS.map((preset) => {
                     const isSelected = selectedPresetId === preset.id;
                     return (
@@ -1663,7 +1682,7 @@ function CreateEventForm() {
                         key={preset.id}
                         type="button"
                         onClick={() => applyPreset(preset)}
-                        className={`tap-tactile inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all active:scale-[0.98] ${
+                        className={`tap-tactile shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all active:scale-[0.98] ${
                           isSelected
                             ? "bg-[#007749] text-white shadow-xs ring-2 ring-[#FFB81C]/50"
                             : "bg-[#FAF8F5] border border-[#E6E2D8] text-[#0F172A] hover:border-[#007749]/40 hover:bg-white"
@@ -1680,7 +1699,7 @@ function CreateEventForm() {
                     return (
                       <div
                         key={preset.id}
-                        className={`inline-flex items-center rounded-full transition-all ${
+                        className={`shrink-0 whitespace-nowrap inline-flex items-center rounded-full transition-all ${
                           isSelected
                             ? "bg-[#007749] text-white shadow-xs ring-2 ring-[#FFB81C]/50"
                             : "bg-emerald-50/50 border border-emerald-300 text-[#0F172A] hover:border-[#007749] hover:bg-white"
@@ -1717,7 +1736,7 @@ function CreateEventForm() {
                       triggerHaptic("light");
                       setShowAddCustomModal(true);
                     }}
-                    className="tap-tactile inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold border-2 border-dashed border-[#007749]/60 text-[#007749] bg-emerald-50/60 hover:bg-emerald-100 hover:border-[#007749] transition-all active:scale-[0.98] shadow-2xs"
+                    className="tap-tactile shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold border-2 border-dashed border-[#007749]/60 text-[#007749] bg-emerald-50/60 hover:bg-emerald-100 hover:border-[#007749] transition-all active:scale-[0.98] shadow-2xs"
                   >
                     <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
                     <span>Add Your Own</span>
@@ -1778,9 +1797,9 @@ function CreateEventForm() {
           <div className="mb-6 rounded-2xl bg-white border border-[#E6E2D8] p-2 card-elevated">
             <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
               {[
-                { step: 1, title: "1. Vibe & Details", sub: "When, Where & Title" },
-                { step: 2, title: "2. Spots & Items", sub: "Tiers & Bring-Items" },
-                { step: 3, title: "3. Bank & Launch", sub: "Direct Payout Split" },
+                { step: 1, title: "1. Vibe & Details", mobileTitle: "1. Details", sub: "When, Where & Title" },
+                { step: 2, title: "2. Spots & Items", mobileTitle: "2. Spots", sub: "Tiers & Bring-Items" },
+                { step: 3, title: "3. Bank & Launch", mobileTitle: "3. Payout", sub: "Direct Payout Split" },
               ].map((s) => {
                 const isActive = activeStep === s.step;
                 const isPast = activeStep > s.step;
@@ -1812,7 +1831,10 @@ function CreateEventForm() {
                       {isPast ? "✓" : s.step}
                     </span>
                     <div className="min-w-0">
-                      <span className="block text-xs font-bold leading-tight truncate">
+                      <span className="block sm:hidden text-xs font-bold leading-tight truncate">
+                        {s.mobileTitle}
+                      </span>
+                      <span className="hidden sm:block text-xs font-bold leading-tight truncate">
                         {s.title}
                       </span>
                       <span
@@ -1920,7 +1942,7 @@ function CreateEventForm() {
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200/70 pb-2.5">
                       <span className="text-xs font-extrabold uppercase tracking-wider text-[#007749] flex items-center gap-1.5">
                         <Zap className="h-3.5 w-3.5 text-[#FFB81C] fill-[#FFB81C]" />
-                        <span>8-Second WhatsApp Roll-Call Card (3 Inputs → Live Link)</span>
+                        <span>15-Second WhatsApp Roll-Call Card (3 Inputs → Live Link)</span>
                       </span>
                       <div className="inline-flex rounded-xl border border-emerald-200 bg-white p-0.5 text-[11px] font-extrabold">
                         <button
@@ -2030,7 +2052,7 @@ function CreateEventForm() {
                       <div>
                         <div className="flex items-center justify-between mb-1">
                           <label htmlFor="quick-max-spots" className="block text-xs font-extrabold uppercase tracking-wider text-[#0F172A]">
-                            2B. How Many Spots? (1–30+ Free)
+                            2B. How Many Spots? (1–30 Free)
                           </label>
                           <div className="flex items-center gap-1">
                             {[4, 10, 15, 30].map((cnt) => (
@@ -2163,9 +2185,20 @@ function CreateEventForm() {
                             type="tel"
                             value={hostPhone}
                             onChange={(e) => setHostPhone(e.target.value)}
-                            placeholder="e.g. 082 123 4567 (guests copy in 1 tap)"
+                            placeholder="082 123 4567 (optional)"
                             className="w-full bg-white border border-[#E6E2D8] text-[#0F172A] rounded-xl px-3.5 py-2 text-base sm:text-sm font-medium focus:border-[#007749] focus:outline-none"
                           />
+                          <p className="mt-1 text-[10px] text-[#64748B]">
+                            POPIA s11/s18: Shared only with guests who open your invite link. See{" "}
+                            <Link href="/privacy" className="underline text-[#007749]">
+                              Privacy
+                            </Link>{" "}
+                            &amp;{" "}
+                            <Link href="/terms" className="underline text-[#007749]">
+                              Terms
+                            </Link>
+                            .
+                          </p>
                         </div>
                       </div>
                     )}
@@ -2176,6 +2209,30 @@ function CreateEventForm() {
                         <span>{submitError}</span>
                       </div>
                     )}
+
+                    {/* Inline POPIA s11/s18 Consent */}
+                    <label className="flex items-start gap-2.5 rounded-xl border border-[#E6E2D8] bg-white/80 px-3 py-2 text-[11px] text-[#475569] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={mandateAccepted}
+                        onChange={(e) => setMandateAccepted(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded accent-[#007749] shrink-0"
+                        required
+                      />
+                      <span>
+                        I confirm this event complies with PullThru&apos;s{" "}
+                        <Link href="/terms" className="font-semibold text-[#007749] underline">
+                          Terms
+                        </Link>{" "}
+                        and consent under POPIA s11/s18 to displaying my event &amp; chosen payout details to invited guests (see{" "}
+                        <Link href="/privacy" className="font-semibold text-[#007749] underline">
+                          Privacy Policy
+                        </Link>
+                        ).
+                      </span>
+                    </label>
+
+                    <TurnstileWidget action="create_event" onToken={setTurnstileToken} />
 
                     {/* Primary 8-Second Express Launch CTA */}
                     <div className="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
@@ -2188,11 +2245,15 @@ function CreateEventForm() {
                             setSubmitError("Enter an event title above (or tap a Vibe Preset) to publish your link.");
                             return;
                           }
+                          if (!mandateAccepted) {
+                            setSubmitError("Please tick the POPIA & Terms consent box above before publishing your link.");
+                            return;
+                          }
                           void handleSubmit();
                         }}
                         className="tap-tactile flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#007749] px-6 py-3.5 text-sm font-extrabold text-white shadow-md shadow-emerald-950/15 hover:bg-[#005F3A] transition disabled:opacity-50"
                       >
-                        <span>📲 {isSubmitting ? "Creating Roll-Call Link..." : "Create & Share to WhatsApp (8 sec)"}</span>
+                        <span>📲 {isSubmitting ? "Creating Roll-Call Link..." : "Create & Share to WhatsApp (15 sec)"}</span>
                         <ArrowRight className="h-4 w-4 stroke-[2.4]" />
                       </button>
                       <span className="text-[11px] font-semibold text-[#475569] text-center sm:text-right">
@@ -2610,104 +2671,13 @@ function CreateEventForm() {
                           </span>
                         </div>
                         <span className="rounded-full bg-emerald-50 border border-[#007749]/30 px-2.5 py-0.5 text-[11px] font-bold text-[#007749]">
-                          ✓ 1–100+ Spots 100% Free (R0 Fee)
+                          {maxSpots && maxSpots > 30
+                            ? isPlayApp
+                              ? "1–30 spots included free. Larger 31+ spot events require an active Organiser plan."
+                              : "⚡ 31+ Spots • R29 Pro Event Pass (or R79/mo Club)"
+                            : "✓ 1–30 Spots 100% R0 Free Forever"}
                         </span>
                       </div>
-
-                      {isProBoostRequired && (
-                        <div className="rounded-2xl border-2 border-emerald-500/30 bg-gradient-to-br from-emerald-50/70 via-white to-amber-50/30 p-3.5 space-y-2.5 shadow-2xs">
-                          <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-emerald-100 pb-2">
-                            <span className="text-[11px] font-black text-[#0F172A] uppercase tracking-wider flex items-center gap-1.5">
-                              <span>⚡</span> Pro Event Boost (R29) Coverage
-                            </span>
-                            <span className="text-[10px] text-[#475569]">Choose how the platform fee is handled</span>
-                          </div>
-
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                            {/* Option 1: Squad Covers 100% (Default) */}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                triggerHaptic("light");
-                                setProFeeSplitMode("squad_100");
-                              }}
-                              className={`tap-tactile relative flex flex-col justify-between rounded-xl border-2 p-2.5 text-left transition-all ${
-                                proFeeSplitMode === "squad_100"
-                                  ? "border-[#007749] bg-white ring-2 ring-[#007749]/20 shadow-xs"
-                                  : "border-[#E6E2D8] bg-white/70 hover:border-[#007749]/40"
-                              }`}
-                            >
-                              <div>
-                                <div className="flex items-center justify-between gap-1 mb-1">
-                                  <span className="text-xs font-black text-[#0F172A]">👑 Squad Covers</span>
-                                  <span className="rounded bg-emerald-600 px-1 py-0.2 text-[9px] font-black uppercase text-white">Default</span>
-                                </div>
-                                <p className="text-[11px] text-[#475569] leading-snug">
-                                  +{formatZar(Math.max(1, Math.ceil(29 / expectedTurnoutSpots)))}/spot ({formatZar(Number(priceZar) + Math.max(1, Math.ceil(29 / expectedTurnoutSpots)))}). Auto-cushioned so even if only {expectedTurnoutSpots}/{maxSpots ?? 20} fill, <strong className="text-[#007749]">you pay R0 out of pocket</strong>!
-                                </p>
-                              </div>
-                              <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10px] font-bold text-emerald-700">
-                                <span>Host: R0.00 (80% buffer)</span>
-                                {proFeeSplitMode === "squad_100" && <CheckCircle2 className="h-3 w-3 text-[#007749]" />}
-                              </div>
-                            </button>
-
-                            {/* Option 2: 50 / 50 Split */}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                triggerHaptic("light");
-                                setProFeeSplitMode("split_50_50");
-                              }}
-                              className={`tap-tactile relative flex flex-col justify-between rounded-xl border-2 p-2.5 text-left transition-all ${
-                                proFeeSplitMode === "split_50_50"
-                                  ? "border-amber-500 bg-white ring-2 ring-amber-500/20 shadow-xs"
-                                  : "border-[#E6E2D8] bg-white/70 hover:border-amber-500/40"
-                              }`}
-                            >
-                              <div>
-                                <div className="flex items-center justify-between gap-1 mb-1">
-                                  <span className="text-xs font-black text-[#0F172A]">🤝 50 / 50 Split</span>
-                                </div>
-                                <p className="text-[11px] text-[#475569] leading-snug">
-                                  +{formatZar(Math.max(1, Math.ceil(14.5 / expectedTurnoutSpots)))}/spot ({formatZar(Number(priceZar) + Math.max(1, Math.ceil(14.5 / expectedTurnoutSpots)))}). Squad covers half; you settle ~R14.50.
-                                </p>
-                              </div>
-                              <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10px] font-bold text-amber-800">
-                                <span>Host: ~R14.50</span>
-                                {proFeeSplitMode === "split_50_50" && <CheckCircle2 className="h-3 w-3 text-amber-600" />}
-                              </div>
-                            </button>
-
-                            {/* Option 3: Host Absorbs 100% */}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                triggerHaptic("light");
-                                setProFeeSplitMode("host_100");
-                              }}
-                              className={`tap-tactile relative flex flex-col justify-between rounded-xl border-2 p-2.5 text-left transition-all ${
-                                proFeeSplitMode === "host_100"
-                                  ? "border-slate-800 bg-white ring-2 ring-slate-800/20 shadow-xs"
-                                  : "border-[#E6E2D8] bg-white/70 hover:border-slate-400"
-                              }`}
-                            >
-                              <div>
-                                <div className="flex items-center justify-between gap-1 mb-1">
-                                  <span className="text-xs font-black text-[#0F172A]">💼 Host Absorbs</span>
-                                </div>
-                                <p className="text-[11px] text-[#475569] leading-snug">
-                                  Pristine round ticket ({formatZar(Number(priceZar))}). You settle R29.
-                                </p>
-                              </div>
-                              <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10px] font-bold text-slate-700">
-                                <span>Host: R29.00</span>
-                                {proFeeSplitMode === "host_100" && <CheckCircle2 className="h-3 w-3 text-slate-800" />}
-                              </div>
-                            </button>
-                          </div>
-                        </div>
-                      )}
                     </div>
                   </div>
                 )}
@@ -2804,7 +2774,7 @@ function CreateEventForm() {
                         <Users className="h-3.5 w-3.5 text-[#007749]" />
                         Total Headcount / Spots Cap ({maxSpots === null ? "Unlimited" : `${maxSpots} people`})
                       </label>
-                      <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 no-scrollbar -mx-1 px-1 sm:flex-wrap sm:overflow-visible sm:mx-0 sm:px-0">
+                      <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 no-scrollbar mx-0 px-0 sm:flex-wrap sm:overflow-visible">
                         {QUICK_SPOTS_OPTIONS.map((opt) => {
                           const isSelected = maxSpots === opt;
                           return (
@@ -2874,104 +2844,13 @@ function CreateEventForm() {
                           </span>
                         </div>
                         <span className="rounded-full bg-emerald-50 border border-[#007749]/30 px-2.5 py-0.5 text-[11px] font-bold text-[#007749]">
-                          ✓ 1–100+ Spots 100% Free (R0 Fee)
+                          {maxSpots && maxSpots > 30
+                            ? isPlayApp
+                              ? "1–30 spots included free. Larger 31+ spot events require an active Organiser plan."
+                              : "⚡ 31+ Spots • R29 Pro Event Pass (or R79/mo Club)"
+                            : "✓ 1–30 Spots 100% R0 Free Forever"}
                         </span>
                       </div>
-
-                      {isProBoostRequired && (
-                        <div className="rounded-2xl border-2 border-emerald-500/30 bg-gradient-to-br from-emerald-50/70 via-white to-amber-50/30 p-3.5 space-y-2.5 shadow-2xs">
-                          <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-emerald-100 pb-2">
-                            <span className="text-[11px] font-black text-[#0F172A] uppercase tracking-wider flex items-center gap-1.5">
-                              <span>⚡</span> Pro Event Boost (R29) Coverage
-                            </span>
-                            <span className="text-[10px] text-[#475569]">Choose how the platform fee is handled across tiers</span>
-                          </div>
-
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                            {/* Option 1: Squad Covers 100% (Default) */}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                triggerHaptic("light");
-                                setProFeeSplitMode("squad_100");
-                              }}
-                              className={`tap-tactile relative flex flex-col justify-between rounded-xl border-2 p-2.5 text-left transition-all ${
-                                proFeeSplitMode === "squad_100"
-                                  ? "border-[#007749] bg-white ring-2 ring-[#007749]/20 shadow-xs"
-                                  : "border-[#E6E2D8] bg-white/70 hover:border-[#007749]/40"
-                              }`}
-                            >
-                              <div>
-                                <div className="flex items-center justify-between gap-1 mb-1">
-                                  <span className="text-xs font-black text-[#0F172A]">👑 Squad Covers</span>
-                                  <span className="rounded bg-emerald-600 px-1 py-0.2 text-[9px] font-black uppercase text-white">Default</span>
-                                </div>
-                                <p className="text-[11px] text-[#475569] leading-snug">
-                                  +{formatZar(Math.max(1, Math.ceil(29 / expectedTurnoutSpots)))}/spot added to paid tiers (R0 kids stay R0). Cushioned so if {expectedTurnoutSpots}/{maxSpots ?? 20} fill, <strong className="text-[#007749]">you pay R0 out of pocket</strong>!
-                                </p>
-                              </div>
-                              <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10px] font-bold text-emerald-700">
-                                <span>Host: R0.00 (80% buffer)</span>
-                                {proFeeSplitMode === "squad_100" && <CheckCircle2 className="h-3 w-3 text-[#007749]" />}
-                              </div>
-                            </button>
-
-                            {/* Option 2: 50 / 50 Split */}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                triggerHaptic("light");
-                                setProFeeSplitMode("split_50_50");
-                              }}
-                              className={`tap-tactile relative flex flex-col justify-between rounded-xl border-2 p-2.5 text-left transition-all ${
-                                proFeeSplitMode === "split_50_50"
-                                  ? "border-amber-500 bg-white ring-2 ring-amber-500/20 shadow-xs"
-                                  : "border-[#E6E2D8] bg-white/70 hover:border-amber-500/40"
-                              }`}
-                            >
-                              <div>
-                                <div className="flex items-center justify-between gap-1 mb-1">
-                                  <span className="text-xs font-black text-[#0F172A]">🤝 50 / 50 Split</span>
-                                </div>
-                                <p className="text-[11px] text-[#475569] leading-snug">
-                                  +{formatZar(Math.max(1, Math.ceil(14.5 / expectedTurnoutSpots)))}/spot added to paid tiers. You settle ~R14.50 once-off.
-                                </p>
-                              </div>
-                              <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10px] font-bold text-amber-800">
-                                <span>Host: ~R14.50</span>
-                                {proFeeSplitMode === "split_50_50" && <CheckCircle2 className="h-3 w-3 text-amber-600" />}
-                              </div>
-                            </button>
-
-                            {/* Option 3: Host Absorbs 100% */}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                triggerHaptic("light");
-                                setProFeeSplitMode("host_100");
-                              }}
-                              className={`tap-tactile relative flex flex-col justify-between rounded-xl border-2 p-2.5 text-left transition-all ${
-                                proFeeSplitMode === "host_100"
-                                  ? "border-slate-800 bg-white ring-2 ring-slate-800/20 shadow-xs"
-                                  : "border-[#E6E2D8] bg-white/70 hover:border-slate-400"
-                              }`}
-                            >
-                              <div>
-                                <div className="flex items-center justify-between gap-1 mb-1">
-                                  <span className="text-xs font-black text-[#0F172A]">💼 Host Absorbs</span>
-                                </div>
-                                <p className="text-[11px] text-[#475569] leading-snug">
-                                  Pristine tier prices. You settle R29 once-off (ideal for corporate/VIP).
-                                </p>
-                              </div>
-                              <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10px] font-bold text-slate-700">
-                                <span>Host: R29.00</span>
-                                {proFeeSplitMode === "host_100" && <CheckCircle2 className="h-3 w-3 text-slate-800" />}
-                              </div>
-                            </button>
-                          </div>
-                        </div>
-                      )}
                     </div>
                   </div>
                 )}
@@ -3084,7 +2963,7 @@ function CreateEventForm() {
                         {maxSpots === null ? "Unlimited spots" : `${maxSpots} people max`}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 no-scrollbar -mx-1 px-1 sm:flex-wrap sm:overflow-visible sm:mx-0 sm:px-0">
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 no-scrollbar mx-0 px-0 sm:flex-wrap sm:overflow-visible">
                       {[10, 15, 30, 50, 100, null].map((opt) => {
                         const isSelected = maxSpots === opt;
                         return (
@@ -3232,7 +3111,7 @@ function CreateEventForm() {
                           handleAddCustomBringItem();
                         }
                       }}
-                      placeholder="Add custom item (e.g. 🪑 2x Camp Chairs, 🥗 Chakalaka, 🪵 Extra wood)..."
+                      placeholder="e.g. 🪑 2x Camp Chairs, 🪵 Extra wood..."
                       className="flex-1 rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] px-3.5 py-2 text-base sm:text-sm text-[#0F172A] placeholder-[#475569]/60 focus:border-[#007749] focus:bg-white focus:outline-none"
                     />
                     <button
@@ -3520,9 +3399,20 @@ function CreateEventForm() {
                         onChange={(e) => {
                           setAccountNumber(formatSaBankAccount(e.target.value));
                         }}
-                        placeholder="9–11 digit account # (or leave blank to add later)"
+                        placeholder="Account # (optional)"
                         className={`${INPUT_CLASS} font-mono-num`}
                       />
+                      <p className="mt-1 text-[10px] text-[#64748B]">
+                        POPIA s11/s18: Encrypted at rest &amp; masked from public feeds. See{" "}
+                        <Link href="/privacy" className="underline text-[#007749]">
+                          Privacy Policy
+                        </Link>{" "}
+                        &amp;{" "}
+                        <Link href="/terms" className="underline text-[#007749]">
+                          Terms
+                        </Link>
+                        .
+                      </p>
                       {accountNumber.trim().length > 0 && !bankValidation.valid && bankValidation.error && (
                         <p className="mt-1 text-xs font-medium text-red-600 flex items-center gap-1.5">
                           <AlertTriangle className="h-3.5 w-3.5" />

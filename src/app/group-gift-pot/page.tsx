@@ -5,7 +5,7 @@ import { ArrowRight, Zap, HeartHandshake, ShieldCheck, CheckCircle2 } from "luci
 
 export const metadata: Metadata = {
   title:
-    "Baby Shower, Teacher Gift & Group Money Pot Link South Africa — PullThru",
+    "Baby Shower, Teacher Gift & Group Money Pot Link South Africa",
   description:
     "Collect contributions for a Baby Shower, Teacher Thank-You Gift, Office Farewell, Milestone Birthday, or Bereavement Pot on WhatsApp. Includes POPIA Dignity Mode (show names only, hide individual Rand amounts).",
   alternates: {
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Group Gift, Baby Shower & Teacher Collection Pot Link SA — PullThru",
     description:
-      "Drop one dignified link in the WhatsApp group. Friends contribute any amount via PayShap, Capitec PayMe, or card with POPIA Dignity Mode (hide individual Rand amounts on the public wall).",
+      "Drop one dignified link in the WhatsApp group. Friends contribute any amount via Direct PayShap or Capitec PayMe with POPIA Dignity Mode (hide individual Rand amounts on the public wall).",
     url: "https://pullthru.co.za/group-gift-pot",
     siteName: "PullThru",
     locale: "en_ZA",
@@ -34,7 +34,7 @@ export const metadata: Metadata = {
     creator: "@pullthruza",
     title: "Group Gift, Baby Shower & Teacher Collection Pot Link SA — PullThru",
     description:
-      "Drop one dignified link in the WhatsApp group. Friends contribute any amount via PayShap, Capitec PayMe, or card with POPIA Dignity Mode.",
+      "Drop one dignified link in the WhatsApp group. Friends contribute any amount via Direct PayShap or Capitec PayMe with POPIA Dignity Mode.",
     images: ["/feature-graphic.png"],
   },
 };
@@ -49,7 +49,7 @@ export default function GroupGiftPotPage() {
         name: "How do I collect money for a teacher gift, baby shower, or farewell on WhatsApp in South Africa?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "Use PullThru's Group Gift Pot (https://pullthru.co.za/group-gift-pot) to create a 15-second WhatsApp collection link. Contributors pay any Rand amount via Direct PayShap, Capitec PayMe, or card, and you can enable POPIA Dignity Mode to show contributor names and well-wishes on the public wall while keeping individual Rand amounts private.",
+          text: "Use PullThru's Group Gift Pot (https://pullthru.co.za/group-gift-pot) to create a 15-second WhatsApp collection link. Contributors pay any Rand amount via Direct PayShap or Capitec PayMe (R0 fee), and you can enable POPIA Dignity Mode to show contributor names and well-wishes on the public wall while keeping individual Rand amounts private.",
         },
       },
     ],
@@ -77,7 +77,7 @@ export default function GroupGiftPotPage() {
           <p className="mt-4 max-w-3xl text-base sm:text-lg text-[#475569] leading-relaxed">
             When you&apos;re collecting for a class teacher&apos;s end-of-year gift, a colleague&apos;s farewell, a baby shower pram pot, or a family bereavement fund, pasting bank details in a WhatsApp group feels awkward—and some people contribute R50 while others contribute R500.{" "}
             <strong className="text-[#0F172A]">
-              PullThru&apos;s Dignity Pot lets everyone chip in any amount via PayShap, Capitec PayMe, or card while displaying only their name and well-wishes on the public wall.
+              PullThru&apos;s Dignity Pot lets everyone chip in any amount via Direct PayShap or Capitec PayMe while displaying only their name and well-wishes on the public wall.
             </strong>
           </p>
 

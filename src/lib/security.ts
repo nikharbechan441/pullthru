@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import crypto from "crypto";
 
 interface RateLimitBucket {
   timestamps: number[];
@@ -186,4 +187,91 @@ export function sanitizeErrorMessage(
  */
 export function clearRateLimitStore(): void {
   rateLimitStore.clear();
+}
+
+/**
+ * Caps POST/PATCH JSON request bodies to <= maxBytes (default 64 KB) to prevent DoS / memory exhaustion.
+ */
+export function enforcePayloadLimit(
+  req: NextRequest,
+  maxBytes: number = 65_536
+): NextResponse | null {
+  const contentLengthHeader = req.headers.get("content-length");
+  if (contentLengthHeader) {
+    const len = Number(contentLengthHeader);
+    if (Number.isFinite(len) && len > maxBytes) {
+      return NextResponse.json(
+        { error: `Payload too large. Maximum allowed size is ${Math.round(maxBytes / 1024)} KB.` },
+        { status: 413 }
+      );
+    }
+  }
+  return null;
+}
+
+/**
+ * Neutralizes CSV formula injection (DDE / Excel / Sheets) by prefixing cells
+ * starting with =, +, -, @, \t, or \r with a leading single quote ('), and safely quotes CSV output.
+ */
+export function sanitizeCsvCell(value: unknown): string {
+  const raw = value === null || value === undefined ? "" : String(value);
+  const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  const escaped = neutralized.replace(/"/g, '""');
+  return `"${escaped}"`;
+}
+
+export const ATTENDEE_SESSION_COOKIE = "pullthru_attendee_session";
+export const HOST_SESSION_COOKIE = "pullthru_host_session";
+
+function getSessionSecret(): string {
+  return (
+    process.env.PULLTHRU_SESSION_SECRET ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.YOCO_WEBHOOK_SECRET ||
+    "pullthru-dev-session-pepper-2026"
+  );
+}
+
+export function signSessionCookieValue(payload: Record<string, string | number>): string {
+  const data = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  const sig = crypto
+    .createHmac("sha256", getSessionSecret())
+    .update(data)
+    .digest("base64url");
+  return `${data}.${sig}`;
+}
+
+export function verifySessionCookieValue<T extends Record<string, unknown>>(
+  cookieValue: string | undefined | null
+): T | null {
+  if (!cookieValue || !cookieValue.includes(".")) return null;
+  const [data, sig] = cookieValue.split(".");
+  if (!data || !sig) return null;
+  try {
+    const expectedSig = crypto
+      .createHmac("sha256", getSessionSecret())
+      .update(data)
+      .digest("base64url");
+    const a = Buffer.from(sig, "utf8");
+    const b = Buffer.from(expectedSig, "utf8");
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return null;
+    }
+    const parsed = JSON.parse(Buffer.from(data, "base64url").toString("utf8")) as T;
+    if (typeof parsed.exp === "number" && Date.now() > parsed.exp) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function buildSecureCookieHeader(
+  name: string,
+  value: string,
+  maxAgeSeconds: number = 60 * 60 * 24 * 7
+): string {
+  const secureFlag = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  return `${name}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAgeSeconds}${secureFlag}`;
 }

@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Calendar, MapPin, Lock, Unlock, Copy, Check, ShieldCheck, Phone } from "lucide-react";
 import { EventItem } from "@/types/database";
 import { triggerHaptic } from "@/lib/haptics";
+import { formatSaEventDate } from "@/lib/dateFormat";
 
 interface DetailsTabProps {
   event: EventItem;
@@ -41,7 +42,7 @@ export default function DetailsTab({
             <span className="text-[10px] font-black uppercase tracking-wider text-[#64748B]">
               Date &amp; Time
             </span>
-            <p className="text-xs font-extrabold text-[#0F172A]">{event.event_date}</p>
+            <p className="text-xs font-extrabold text-[#0F172A]">{formatSaEventDate(event.event_date)}</p>
           </div>
         </div>
 

@@ -66,11 +66,13 @@ describe("Testers Community Site & App Enhancements Verification Suite", () => {
   });
 
   describe("Scenario Group 2: Share App & Rate App Flows (Report Items #3 & #4)", () => {
-    it("2.1 Navbar.tsx includes Web Share API with WhatsApp/Clipboard fallback and Google Play Store deep link", () => {
+    it("2.1 Navbar.tsx and playStoreConfig.ts gate Google Play URL behind IS_PLAY_STORE_LIVE and support Web Share API", () => {
       const navbarSrc = fs.readFileSync(path.join(ROOT, "src/components/Navbar.tsx"), "utf8");
+      const playCfgSrc = fs.readFileSync(path.join(ROOT, "src/lib/playStoreConfig.ts"), "utf8");
       assert.ok(
-        navbarSrc.includes("https://play.google.com/store/apps/details?id=com.pullthru.za"),
-        "Navbar must reference official com.pullthru.za Google Play URL"
+        playCfgSrc.includes("https://play.google.com/store/apps/details?id=com.pullthru.za") &&
+          navbarSrc.includes("IS_PLAY_STORE_LIVE"),
+        "playStoreConfig.ts must hold com.pullthru.za Play URL and Navbar.tsx must gate it behind IS_PLAY_STORE_LIVE"
       );
       assert.ok(
         navbarSrc.includes("market://details?id=com.pullthru.za"),
@@ -164,29 +166,31 @@ describe("Testers Community Site & App Enhancements Verification Suite", () => {
       assert.ok(fs.existsSync(docPath), "PLAY_STORE_ASO_COPY_AND_ANSWERS.md must exist");
       const content = fs.readFileSync(docPath, "utf8");
 
-      const titleMatch = content.match(/PullThru: Group Events & Pay/);
+      const titleMatch = content.match(/PullThru: Group RSVP & Splits/);
       assert.ok(titleMatch, "Title must be present");
       assert.ok(titleMatch[0].length <= 30, "Play Store Title must be <= 30 characters");
 
-      const shortDesc = "25s WhatsApp event RSVP, squad split & kitty links. Direct SA PayShap payouts.";
+      const shortDesc = "Track group RSVPs, spot caps & direct PayShap splits for SA events & sports.";
       assert.ok(content.includes(shortDesc), "Short description must be present");
       assert.ok(shortDesc.length <= 80, `Short description must be <= 80 chars (got ${shortDesc.length})`);
 
       // Verify all 256-char Play Console production questionnaire answers fit strictly under 256 chars
       const q2 =
-        "Engaged testers via Testers Community & WhatsApp feedback channels. Provided guided test scenarios for event creation, PayShap/Capitec RSVPs, and squad wall updates. Reviewed daily device logs and UX reports across Android 10–15 devices.";
+        "Engaged testers via Testers Community & WhatsApp feedback channels. Provided guided test scenarios for event creation, PayShap/Capitec PayMe RSVPs, and squad wall updates. Reviewed daily device logs and UX reports across Android 10–15 devices.";
       const q3 =
         "Collected via Testers Community reports & in-app feedback. 0 crashes across all Android 10–15 devices. Testers praised the 25s event setup & direct SA bank split, and requested a 15s Quick Tour, Share/Rate buttons & a Back-button stepper guard.";
       const q4 =
-        "South African social, sports, and community organizers (5-a-side soccer captains, padel players, braai hosts, stokvel/gift-pot coordinators, and weekend trip planners) and their WhatsApp groups who split venue costs or collect RSVPs.";
+        "South African social, sports, and community organizers (5-a-side soccer captains, padel players, braai hosts, baby shower & gift-pot coordinators, and weekend trip planners) and their WhatsApp groups who split venue costs or collect RSVPs.";
       const q5 =
         "Eliminates chasing unpaid EFTs in WhatsApp groups. Hosts create a 25-second event link where friends lock in spots via direct PayShap/Capitec PayMe straight to the host's bank account, with live squad lists, Bring-'n-Bak claims & shortfall calculators.";
       const q7 =
-        "Added a skippable 15-second interactive Quick Tour walkthrough for first-time users, added 1-tap Share App & Rate App actions, built a Turnout Shortfall & 80% Flake Cushion calculator, and added a multi-step Back-button & unsaved-draft exit guard.";
+        "Added 15s Quick Tour, 1-tap Share & Rate App actions, Turnout Shortfall & 80% Flake Cushion, double-back exit guard, SDK 35 edge-to-edge display support, Android App Links deep routing, and zero-custody Direct PayShap / Capitec PayMe verification.";
       const q8 =
-        "Verified 0 crashes and 0 ANRs across 12+ physical Android devices (Android 10 to 15), passed 80+ automated security, compliance, and financial split tests, and implemented all usability enhancements from our closed testing feedback report.";
+        "Verified 0 crashes & 0 ANRs across 12+ testers on Android 10–15, passed 142 automated security, compliance & financial split tests, resolved edge-to-edge & App Links checks, and shipped every usability upgrade from closed testing feedback.";
+      const q10 =
+        "Upgraded to v1.1.0: expanded 1–30 free spots with R0 guest fees, added SDK 35 edge-to-edge system bars, fixed App Links routing into event walls, locked Gate PINs behind host confirmation, and synced Store Listing & Privacy Policy (/privacy).";
 
-      for (const [label, ans] of Object.entries({ q2, q3, q4, q5, q7, q8 })) {
+      for (const [label, ans] of Object.entries({ q2, q3, q4, q5, q7, q8, q10 })) {
         assert.ok(
           ans.length <= 256,
           `${label} exceeds 256 characters (${ans.length} chars)`
@@ -511,8 +515,8 @@ describe("Testers Community Site & App Enhancements Verification Suite", () => {
         "AppBottomNav must never link My Passes to a fake PT_SAMPLE_DEMO receipt"
       );
       assert.ok(
-        bottomNavSrc.includes("!hasSavedActivity ||"),
-        "AppBottomNav must hide for first-time cold visitors with no saved activity"
+        bottomNavSrc.includes("(!isPlayApp && !hasSavedActivity) ||"),
+        "AppBottomNav must hide for first-time cold mobile web visitors with no saved activity"
       );
     });
 
@@ -549,7 +553,7 @@ describe("Testers Community Site & App Enhancements Verification Suite", () => {
       );
     });
 
-    it("7.3 Stage 3: /e/[slug] fixes the 640px-1023px dead-zone, collapses optional fields behind showGuestExtrasAccordion, and locks Yoco checkout spots on the Squad Wall", async () => {
+    it("7.3 Stage 3: /e/[slug] fixes the 640px-1023px dead-zone, collapses optional fields behind showGuestExtrasAccordion, retires custodial guest Yoco checkout (410), and locks 1-tap PayShap spots on the Squad Wall", async () => {
       const eventWallSrc = fs.readFileSync(
         path.join(ROOT, "src/app/e/[slug]/page.tsx"),
         "utf8"
@@ -567,9 +571,9 @@ describe("Testers Community Site & App Enhancements Verification Suite", () => {
         "Checkout form must display the single collapsed extras toggle"
       );
 
-      // Verify POST /api/yoco/checkout immediately locks the guest's spot on the Squad Wall when running in mock/instant mode
+      // Verify custodial guest POST /api/yoco/checkout is retired (410 Gone) while SaaS host_pass remains active (200)
       clearRateLimitStore();
-      const checkoutRes = await postYocoCheckoutApi(
+      const retiredGuestRes = await postYocoCheckoutApi(
         new NextRequest("http://localhost:3000/api/yoco/checkout", {
           method: "POST",
           headers: {
@@ -582,15 +586,51 @@ describe("Testers Community Site & App Enhancements Verification Suite", () => {
             buyerName: "Sipho Checkout Test",
             buyerWhatsapp: "0829998877",
             spotsCount: 1,
-            comment: "Locked in via 2-tap checkout!",
-            badgeLabel: "⚽ Top Binz",
           }),
         })
       );
-      assert.equal(checkoutRes.status, 200);
-      const checkoutData = await checkoutRes.json();
-      assert.ok(checkoutData.orderRef, "Yoco checkout must return an orderRef");
-      assert.ok(checkoutData.rsvpId, "Mock/Instant Yoco checkout must return the created rsvpId so the guest is immediately on the Squad Wall");
+      assert.equal(retiredGuestRes.status, 410, "Custodial guest Yoco checkout must return 410 Gone");
+
+      const hostPassRes = await postYocoCheckoutApi(
+        new NextRequest("http://localhost:3000/api/yoco/checkout", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            origin: "http://localhost:3000",
+            "x-forwarded-for": "198.51.100.99",
+          },
+          body: JSON.stringify({
+            type: "host_pass",
+            slug: "thursday-fives-sandton",
+            tierId: "r29",
+          }),
+        })
+      );
+      assert.equal(hostPassRes.status, 200, "SaaS host_pass checkout must return 200");
+
+      // Verify 1-tap PayShap RSVP locks guest directly onto the Squad Wall with R0 platform fee
+      const rsvpRes = await postRsvpApi(
+        new NextRequest("http://localhost:3000/api/rsvp", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            origin: "http://localhost:3000",
+            "x-forwarded-for": "198.51.100.99",
+          },
+          body: JSON.stringify({
+            action: "reserve_cash_on_arrival",
+            slug: "thursday-fives-sandton",
+            guest_name: "Sipho Checkout Test",
+            guest_phone: "0829998877",
+            spots_locked: 1,
+            comment: "Locked in via 1-tap PayShap!",
+            badge_label: "📲 PayShap Sent",
+          }),
+        })
+      );
+      assert.equal(rsvpRes.status, 201);
+      const rsvpData = await rsvpRes.json();
+      assert.ok(rsvpData.rsvp?.id, "1-tap PayShap RSVP must return created rsvp id");
 
       // Verify the guest is now on the event's Squad Wall
       const eventRes = await getEventsApi(
@@ -603,8 +643,9 @@ describe("Testers Community Site & App Enhancements Verification Suite", () => {
       const foundRsvp = eventData.rsvps.find(
         (r: { guest_name: string }) => r.guest_name === "Sipho Checkout Test"
       );
-      assert.ok(foundRsvp, "Guest must appear on the Squad Wall immediately after checkout");
-      assert.equal(foundRsvp.status, "locked_paid");
+      assert.ok(foundRsvp, "Guest must appear on the Squad Wall immediately after 1-tap PayShap lock");
+      assert.equal(foundRsvp.status, "cash_logged");
+      assert.equal(foundRsvp.badge_label, "📲 PayShap Sent");
     });
   });
 
@@ -740,12 +781,12 @@ describe("Testers Community Site & App Enhancements Verification Suite", () => {
       assert.equal(spoofRes.status, 400, "Spoofed PRO-AAAAAAAA must be rejected with 400");
     });
 
-    it("8.4 normalizeSaPhone('') returns '' (never 27820000000) and Yoco checkout rejects missing buyerWhatsapp", async () => {
+    it("8.4 normalizeSaPhone('') returns '' (never 27820000000) and Yoco checkout only permits SaaS host_pass tiers", async () => {
       assert.equal(normalizeSaPhone(""), "");
       assert.equal(normalizeSaPhone("   "), "");
 
       clearRateLimitStore();
-      const missingPhoneRes = await postYocoCheckoutApi(
+      const guestCheckoutRes = await postYocoCheckoutApi(
         new NextRequest("http://localhost:3000/api/yoco/checkout", {
           method: "POST",
           headers: {
@@ -760,7 +801,23 @@ describe("Testers Community Site & App Enhancements Verification Suite", () => {
           }),
         })
       );
-      assert.equal(missingPhoneRes.status, 400, "Yoco checkout must require a valid WhatsApp number");
+      assert.equal(guestCheckoutRes.status, 410, "Custodial guest Yoco checkout must be retired with 410 Gone");
+
+      const invalidHostTierRes = await postYocoCheckoutApi(
+        new NextRequest("http://localhost:3000/api/yoco/checkout", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            origin: "http://localhost:3000",
+          },
+          body: JSON.stringify({
+            type: "host_pass",
+            slug: "thursday-fives-sandton",
+            tierId: "invalid-tier",
+          }),
+        })
+      );
+      assert.equal(invalidHostTierRes.status, 400, "Invalid host_pass tierId must be rejected with 400");
     });
 
     it("8.5 1-Tap PayShap claim works when allow_cash_on_arrival is false, sets '📲 PayShap Sent' badge, and keeps gate PIN locked until host confirms", async () => {
@@ -824,7 +881,7 @@ describe("Testers Community Site & App Enhancements Verification Suite", () => {
 
       const ogImages = meta.openGraph?.images as Array<{ url: string }>;
       assert.ok(Array.isArray(ogImages) && ogImages.length > 0);
-      assert.equal(ogImages[0].url, "/feature-graphic.png");
+      assert.equal(ogImages[0].url, "https://pullthru.co.za/og-card-1200x630.png");
       const robots = meta.robots as { index?: boolean; follow?: boolean };
       assert.equal(robots?.index, false, "Private event walls must remain noindex");
 
@@ -1038,8 +1095,8 @@ describe("Testers Community Site & App Enhancements Verification Suite", () => {
         "/create must set bakeProBoostIntoPrice = false so no +R4/+R2 markup is added to player spots"
       );
       assert.ok(
-        createSrc.includes("8-Second WhatsApp Roll-Call Card"),
-        "/create must feature the 8-Second 3-Input WhatsApp Roll-Call Card at the top"
+        createSrc.includes("15-Second WhatsApp Roll-Call Card"),
+        "/create must feature the 15-Second 3-Input WhatsApp Roll-Call Card at the top"
       );
       assert.ok(
         !createSrc.includes("National Gambling Act 7 of 2004") &&
@@ -1056,13 +1113,14 @@ describe("Testers Community Site & App Enhancements Verification Suite", () => {
       );
       assert.ok(
         slugSrc.includes(
-          'useState<"gateway" | "direct_payshap" | "cash_on_arrival">("direct_payshap")'
-        ),
-        "Guest checkout must default to direct_payshap (R0 Fee) instead of gateway middleman fee"
+          'useState<"direct_payshap" | "cash_on_arrival">("direct_payshap")'
+        ) && !slugSrc.includes("⚡ Card / Apple"),
+        "Guest checkout must default to direct_payshap (R0 Fee) with custodial Card/Apple guest tab removed"
       );
       assert.ok(
-        slugSrc.includes("⚡ I'm In — Copy PayShap # & Lock Spot"),
-        "Guest checkout must provide 1-tap PayShap copy & spot lock without mandatory POP upload"
+        slugSrc.includes("⚡ I'm In — Request Spot") &&
+          slugSrc.includes("Tap to Reveal Payment Details"),
+        "Guest checkout must provide 1-tap spot request without falsely claiming PayShap was sent before POP, and gate raw payment details behind reveal action"
       );
       assert.ok(
         slugSrc.includes("✅ Mark PayShap Paid"),
@@ -1142,8 +1200,8 @@ describe("Testers Community Site & App Enhancements Verification Suite", () => {
         "TastefulAdSlot.tsx must not pitch R79/mo Club Pass or Pro Boosted walls"
       );
       assert.ok(
-        QUICK_TOUR_STEPS[0].highlights[0].includes("1–100+ spots are 100% R0 Free"),
-        "Navbar Quick Tour Step 1 must state 1–100+ spots are 100% R0 Free"
+        QUICK_TOUR_STEPS[0].highlights[0].includes("1–30 spots are 100% R0 Free"),
+        "Navbar Quick Tour Step 1 must state 1–30 spots are 100% R0 Free"
       );
     });
 
@@ -1253,9 +1311,9 @@ describe("Testers Community Site & App Enhancements Verification Suite", () => {
         "utf8"
       );
       assert.ok(
-        fivesSrc.includes("100% Free Forever for Padel 4-Balls &amp; 5-a-Side Squads (Up to 30+ Spots)") &&
+        fivesSrc.includes("100% Free Forever for Padel 4-Balls &amp; 5-a-Side Squads (1–30 Spots)") &&
           !fivesSrc.includes("Pro Squad Wall (+R2/player covers R29)"),
-        "/5-a-side-and-padel must highlight 30+ free spots and remove the >6 player R29 upsell"
+        "/5-a-side-and-padel must highlight 1–30 free spots and remove the >6 player R29 upsell"
       );
 
       const layoutSrc = fs.readFileSync(
@@ -1263,8 +1321,8 @@ describe("Testers Community Site & App Enhancements Verification Suite", () => {
         "utf8"
       );
       assert.ok(
-        layoutSrc.includes("Free forever for squads up to 30+ spots with Bring-'n-Bak checklist"),
-        "layout.tsx metadata and JSON-LD must highlight Free forever for squads up to 30+ spots"
+        layoutSrc.includes("Free forever for squads up to 30 spots with Bring-'n-Bak checklist"),
+        "layout.tsx metadata and JSON-LD must highlight Free forever for squads up to 30 spots"
       );
     });
 
@@ -1366,6 +1424,45 @@ describe("Testers Community Site & App Enhancements Verification Suite", () => {
       const r20JoinData = await r20JoinRes.json();
       assert.equal(r20JoinData.rsvp.amount_contributed_zar, 20);
       assert.equal(r20JoinData.rsvp.payment_channel, "payshap");
+    });
+
+    it("10.8 Pre-Dezemba Hardening: curated homepage whitelist, Play Store default-false gate, Zero-Middleman trust strip, 15s copy & viral /create?host= loop", () => {
+      const homeSrc = fs.readFileSync(path.join(ROOT, "src/app/page.tsx"), "utf8");
+      const slugSrc = fs.readFileSync(path.join(ROOT, "src/app/e/[slug]/page.tsx"), "utf8");
+      const successSrc = fs.readFileSync(path.join(ROOT, "src/app/e/[slug]/success/page.tsx"), "utf8");
+      const createSrc = fs.readFileSync(path.join(ROOT, "src/app/create/page.tsx"), "utf8");
+      const navSrc = fs.readFileSync(path.join(ROOT, "src/components/Navbar.tsx"), "utf8");
+      const eventLayoutSrc = fs.readFileSync(path.join(ROOT, "src/app/e/[slug]/layout.tsx"), "utf8");
+
+      assert.ok(
+        homeSrc.includes("CURATED_HOMEPAGE_SLUGS") &&
+          homeSrc.includes('slug: "dezemba-braai-year-end"') &&
+          homeSrc.includes("getRollingMonthPairLabel()"),
+        "Homepage must whitelist curated slugs with Dezemba Braai in slot #1 and dynamic Nov/Dec comparison label"
+      );
+      assert.ok(
+        homeSrc.includes("Zero-Middleman Direct Pay") &&
+          !homeSrc.includes("from the pot") &&
+          navSrc.includes("How Direct Pay Works") &&
+          !navSrc.includes("Buyer Protection"),
+        "Zero-Middleman copy and How Direct Pay Works nav label must replace legacy pot/Buyer Protection copy"
+      );
+      assert.ok(
+        slugSrc.includes("Zero-Middleman Guarantee: PullThru never holds your money.") &&
+          successSrc.includes("/create?host=") &&
+          createSrc.includes('searchParams?.get("host")'),
+        "Event wall trust strip and /create?host= viral handoff must be wired"
+      );
+      assert.ok(
+        eventLayoutSrc.includes("og-card-1200x630.png") &&
+          eventLayoutSrc.includes("🔥 ${lockedTag}"),
+        "Event OG metadata must serve dynamic 1200x630 WhatsApp preview tags"
+      );
+      assert.equal(
+        fs.statSync(path.join(ROOT, "public/og-card-1200x630.png")).size < 307200,
+        true,
+        "public/og-card-1200x630.png must stay strictly under 300 KB"
+      );
     });
   });
 });

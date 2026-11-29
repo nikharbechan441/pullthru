@@ -38,7 +38,7 @@ const ROUTES: ScreenRoute[] = [
   },
   {
     id: "creator",
-    name: "⚡ 25-Second Creator",
+    name: "⚡ 15-Second Creator",
     category: "3-Step Wizard & Custom Vibe",
     path: "/create",
     badge: "Host Tool",

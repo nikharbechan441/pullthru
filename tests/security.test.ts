@@ -7,13 +7,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { NextRequest } from "next/server.js";
-import { GET as getEventsApi, PATCH as patchEventsApi } from "../src/app/api/events/route";
+import { GET as getEventsApi, POST as postEventsApi, PATCH as patchEventsApi } from "../src/app/api/events/route";
 import { POST as postRsvpApi, PATCH as patchRsvpApi } from "../src/app/api/rsvp/route";
 import { POST as postPaystackInitApi } from "../src/app/api/paystack/initialize/route";
 import { POST as postYocoWebhookApi } from "../src/app/api/yoco/webhook/route";
 import { POST as postYocoCheckoutApi } from "../src/app/api/yoco/checkout/route";
 import { createEvent, getEventBySlug } from "../src/lib/store";
-import { clearRateLimitStore, sanitizeErrorMessage } from "../src/lib/security";
+import { clearRateLimitStore, sanitizeCsvCell, sanitizeErrorMessage } from "../src/lib/security";
+import { buildVenueEmbedSnippet } from "../src/lib/venueEmbed";
 
 const DATA_FILE_PATH = path.join(process.cwd(), ".pullthru-data.json");
 if (typeof (globalThis as Record<string, unknown>).getSupabase !== "function") {
@@ -247,25 +248,45 @@ describe("PullThru security regression", () => {
     assert.equal(res.status, 403);
   });
 
-  it("14. yoco/checkout on pot mode must reject underpaid customAmountZar below min_pot_contribution_zar", async () => {
+  it("14. yoco/checkout retires custodial guest checkout (410 Gone) and rejects invalid host_pass tiers (400)", async () => {
     const e = await mkEvent({
       mode: "pot",
       price_zar: 150,
       min_pot_contribution_zar: 120,
     });
-    const res = await postYocoCheckoutApi(
+    const guestRes = await postYocoCheckoutApi(
       json("http://localhost:3000/api/yoco/checkout", "POST", {
         type: "rsvp",
         slug: e.slug,
-        buyerName: "Underpayer",
+        buyerName: "Guest Attempt",
         buyerWhatsapp: "0821234567",
         spotsCount: 2,
         customAmountZar: 50,
       })
     );
-    const d = await res.json();
-    log("14", { status: res.status, error: d.error });
-    assert.equal(res.status, 400);
+    const guestData = await guestRes.json();
+    log("14a", { status: guestRes.status, error: guestData.error });
+    assert.equal(guestRes.status, 410);
+
+    const badTierRes = await postYocoCheckoutApi(
+      json("http://localhost:3000/api/yoco/checkout", "POST", {
+        type: "host_pass",
+        slug: "for-venues",
+        tierId: "r9999_fake",
+      })
+    );
+    assert.equal(badTierRes.status, 400);
+
+    const venueProRes = await postYocoCheckoutApi(
+      json("http://localhost:3000/api/yoco/checkout", "POST", {
+        type: "host_pass",
+        slug: "for-venues",
+        tierId: "r299",
+      })
+    );
+    const venueProData = await venueProRes.json();
+    log("14b", { status: venueProRes.status, checkoutId: venueProData.checkoutId });
+    assert.equal(venueProRes.status, 200);
   });
 
   it("15. sanitizeErrorMessage must scrub internal Postgres/Supabase schema cache leaks", () => {
@@ -276,5 +297,82 @@ describe("PullThru security regression", () => {
     log("15", { safe });
     assert.equal(safe, "Failed to create event.");
     assert.ok(!safe.includes("schema cache"));
+  });
+
+  it("16. buildVenueEmbedSnippet escapes XSS, strips --> comment breakouts, and prevents 'your Your Venue'", () => {
+    const xss = buildVenueEmbedSnippet("--> <script>alert(1)</script>", 250, 10);
+    assert.ok(!xss.includes("<script>"), "unescaped <script> found in embed snippet");
+    assert.ok(!xss.includes("--> <script>"), "HTML comment breakout found");
+    assert.ok(xss.includes("&lt;script&gt;"), "script tag should be HTML-escaped");
+
+    const def = buildVenueEmbedSnippet("Your Venue", 250, 10);
+    assert.ok(!/your Your Venue/i.test(def), "must never output 'your Your Venue'");
+    assert.ok(def.includes("Splitting your group booking?"));
+  });
+
+  it("17. sanitizeCsvCell neutralizes spreadsheet formula injection (=, +, -, @, tab, CR)", () => {
+    assert.equal(sanitizeCsvCell("=CMD|' /C calc'!A0"), `"'=CMD|' /C calc'!A0"`);
+    assert.equal(sanitizeCsvCell("+1+1"), `"'+1+1"`);
+    assert.equal(sanitizeCsvCell("-100"), `"'-100"`);
+    assert.equal(sanitizeCsvCell("@SUM(A1:A2)"), `"'@SUM(A1:A2)"`);
+    assert.equal(sanitizeCsvCell("Normal Guest"), `"Normal Guest"`);
+  });
+
+  it("18. POST /api/events and POST /api/rsvp without Turnstile token return 403 when Turnstile is enforced", async () => {
+    const evRes = await postEventsApi(
+      json(
+        "http://localhost:3000/api/events",
+        "POST",
+        { title: "Turnstile Test Event", mode: "free", max_spots: 10 },
+        { "x-enforce-turnstile": "true" }
+      )
+    );
+    assert.equal(evRes.status, 403);
+
+    const e = await mkEvent();
+    const rsvpRes = await postRsvpApi(
+      json(
+        "http://localhost:3000/api/rsvp",
+        "POST",
+        { action: "reserve_cash_on_arrival", slug: e.slug, guest_name: "Bot", spots_locked: 1 },
+        { "x-enforce-turnstile": "true" }
+      )
+    );
+    assert.equal(rsvpRes.status, 403);
+  });
+
+  it("19. Pre-payment RSVP (reserve_cash_on_arrival / payday_promise) returns gate_pin: null and secret_location_pin: null", async () => {
+    const e = await mkEvent({ allow_payday_promise: true });
+    const cashRes = await rsvpPost({
+      action: "reserve_cash_on_arrival",
+      slug: e.slug,
+      guest_name: "Unverified Cash",
+      spots_locked: 1,
+    });
+    assert.equal(cashRes.status, 201);
+    const cashData = await cashRes.json();
+    assert.equal(cashData.rsvp.gate_pin, null);
+    assert.equal(cashData.event.secret_location_pin, null);
+
+    const pledgeRes = await rsvpPost({
+      slug: e.slug,
+      guest_name: "Payday Standby",
+      status: "payday_promise",
+      spots_locked: 1,
+    });
+    assert.equal(pledgeRes.status, 201);
+    const pledgeData = await pledgeRes.json();
+    assert.equal(pledgeData.rsvp.gate_pin, null);
+    assert.equal(pledgeData.event.secret_location_pin, null);
+  });
+
+  it("20. recover_pass rejects name-only lookups (400), never leaks swapToken= in passUrl, and sets HttpOnly cookie", async () => {
+    const e = await mkEvent();
+    const nameOnlyRes = await rsvpPatch({
+      action: "recover_pass",
+      slug: e.slug,
+      guestName: "Public Victim",
+    });
+    assert.equal(nameOnlyRes.status, 400);
   });
 });

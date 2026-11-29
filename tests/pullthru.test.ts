@@ -352,7 +352,9 @@ describe("PullThru Data Store & Event Lifecycle Integration Suite (src/lib/store
     assert.ok(created.id.startsWith("evt-"));
     assert.ok(created.slug.startsWith("sunday-padkos-padel-tournament-"));
     assert.ok(
-      created.host_secret_token && created.host_secret_token.startsWith("host-secret-"),
+      created.host_secret_token &&
+        (created.host_secret_token.startsWith("host_") ||
+          created.host_secret_token.startsWith("host-secret-")),
       "Expected generated host_secret_token"
     );
     assert.equal(created.price_zar, 120);
@@ -1608,11 +1610,11 @@ describe("PullThru Data Store & Event Lifecycle Integration Suite (src/lib/store
         params: Promise.resolve({ slug: "thursday-fives-sandton" }),
       });
       assert.ok(String(meta.title).includes("Thursday Night 5-a-Side"));
-      assert.ok(String(meta.openGraph?.title).includes("Spots Locked"));
+      assert.ok(String(meta.openGraph?.title).includes("Locked"));
       assert.ok(String(meta.openGraph?.title).includes("R100"));
       const ogImages = meta.openGraph?.images as Array<{ url: string; type?: string }>;
       assert.ok(Array.isArray(ogImages) && ogImages.length > 0);
-      assert.equal(ogImages[0].url, "/feature-graphic.png");
+      assert.equal(ogImages[0].url, "https://pullthru.co.za/og-card-1200x630.png");
       assert.equal(ogImages[0].type, "image/png");
 
       // Test PATCH /api/events link_bank on a newly created unpaid event
@@ -2334,8 +2336,11 @@ describe("PullThru Data Store & Event Lifecycle Integration Suite (src/lib/store
       const recoverDirectData = await recoverDirectRes.json();
       assert.equal(recoverDirectData.rsvp.id, pledgeData.rsvp.id);
       assert.equal(recoverDirectData.secret_location_pin, "Gate #7788");
-      assert.ok(recoverDirectData.recovered_swap_token, "2FA phone+name recovery returns recovered_swap_token");
-      assert.match(recoverDirectData.passUrl, /swapToken=/);
+      assert.equal(recoverDirectData.recovered_swap_token, null, "recover_pass must never return raw swap_token in JSON");
+      assert.doesNotMatch(recoverDirectData.passUrl, /swapToken=/);
+      const recoverCookie = recoverDirectRes.headers.get("set-cookie") || "";
+      assert.match(recoverCookie, /pullthru_attendee_session=/);
+      assert.match(recoverCookie, /HttpOnly/i);
 
       // 12. Global Cross-Event POP Hash Deduplication & pop_file_ prefix acceptance
       const secondEvt = await createEvent({

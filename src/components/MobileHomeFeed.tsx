@@ -236,7 +236,7 @@ export default function MobileHomeFeed({ events }: MobileHomeFeedProps) {
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 text-[#007749] shrink-0" />
             <p className="text-[11px] font-semibold text-[#0F172A]">
-              <strong className="text-[#007749]">R0 Guest Fees &amp; Free for 1–6 Spots:</strong> Ask for R150, get R150 in your bank.
+              <strong className="text-[#007749]">R0 Guest Fees &amp; Free for 1–30 Spots:</strong> Ask for R150, get R150 in your bank.
             </p>
           </div>
           <Link
@@ -314,13 +314,13 @@ export default function MobileHomeFeed({ events }: MobileHomeFeedProps) {
           <div className="grid grid-cols-3 gap-1.5 text-center">
             <div className="rounded-xl bg-[#FAF8F5] border border-[#E6E2D8] p-2">
               <p className="font-mono-num text-xs font-black text-[#007749]">R0 Free</p>
-              <p className="text-[11px] font-bold text-[#0F172A] mt-0.5">1–6 Spots</p>
-              <p className="text-[10px] text-[#64748B]">Padel &amp; Chillas</p>
+              <p className="text-[11px] font-bold text-[#0F172A] mt-0.5">1–30 Spots</p>
+              <p className="text-[10px] text-[#64748B]">Fives, Padel &amp; Braais</p>
             </div>
             <div className="rounded-xl bg-[#007749]/[0.06] border border-[#007749]/30 p-2">
-              <p className="font-mono-num text-xs font-black text-[#0F172A]">R29 Boost</p>
-              <p className="text-[11px] font-bold text-[#007749] mt-0.5">7+ Spots</p>
-              <p className="text-[10px] text-[#64748B]">Or bake +R2/spot</p>
+              <p className="font-mono-num text-xs font-black text-[#0F172A]">R29 Pass</p>
+              <p className="text-[11px] font-bold text-[#007749] mt-0.5">31–200+ Spots</p>
+              <p className="text-[10px] text-[#64748B]">CSV &amp; Ad-Free</p>
             </div>
             <div className="rounded-xl bg-[#0F172A] text-white p-2">
               <p className="font-mono-num text-xs font-black text-[#FFB81C]">R79/mo</p>

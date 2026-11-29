@@ -36,7 +36,7 @@ interface SandboxTemplate {
   bringList: string[];
   initialSquad: Array<{
     name: string;
-    rail: "Capitec Pay" | "Apple Pay" | "Instant EFT";
+    rail: "PayShap" | "Capitec PayMe" | "Instant EFT";
     item: string;
     paid: boolean;
   }>;
@@ -58,13 +58,13 @@ const SANDBOX_TEMPLATES: SandboxTemplate[] = [
     secretPin: "Booking #4419 • Pitch 3 Floodlights",
     bringList: ["⚽ Match Ball", "🦺 Neon Bibs", "🧊 6x Energades"],
     initialSquad: [
-      { name: "Siya Kolisi-M", rail: "Capitec Pay", item: "⚽ Match Ball", paid: true },
-      { name: "Marco van Wyk", rail: "Apple Pay", item: "🦺 Neon Bibs", paid: true },
-      { name: "Tshepo Mokoena", rail: "Capitec Pay", item: "🧊 6x Energades", paid: true },
+      { name: "Siya Kolisi-M", rail: "Capitec PayMe", item: "⚽ Match Ball", paid: true },
+      { name: "Marco van Wyk", rail: "PayShap", item: "🦺 Neon Bibs", paid: true },
+      { name: "Tshepo Mokoena", rail: "Capitec PayMe", item: "🧊 6x Energades", paid: true },
       { name: "Devon Naidoo", rail: "Instant EFT", item: "Spot Only", paid: true },
-      { name: "Luka Botha", rail: "Apple Pay", item: "Spot Only", paid: true },
-      { name: "Kagiso Sithole", rail: "Capitec Pay", item: "Spot Only", paid: true },
-      { name: "Garth Hendricks", rail: "Capitec Pay", item: "Spot Only", paid: true },
+      { name: "Luka Botha", rail: "PayShap", item: "Spot Only", paid: true },
+      { name: "Kagiso Sithole", rail: "Capitec PayMe", item: "Spot Only", paid: true },
+      { name: "Garth Hendricks", rail: "Capitec PayMe", item: "Spot Only", paid: true },
     ],
   },
   {
@@ -82,8 +82,8 @@ const SANDBOX_TEMPLATES: SandboxTemplate[] = [
     secretPin: "Court 2 • Gate QR #8820",
     bringList: ["🎾 Fresh Wilson Balls", "🧊 Rehydrate Pack"],
     initialSquad: [
-      { name: "Willem S (Host)", rail: "Capitec Pay", item: "🎾 Fresh Wilson Balls", paid: true },
-      { name: "Candice v.d. Merwe", rail: "Apple Pay", item: "🧊 Rehydrate Pack", paid: true },
+      { name: "Willem S (Host)", rail: "Capitec PayMe", item: "🎾 Fresh Wilson Balls", paid: true },
+      { name: "Candice v.d. Merwe", rail: "PayShap", item: "🧊 Rehydrate Pack", paid: true },
       { name: "Farouk Patel", rail: "Instant EFT", item: "Spot Only", paid: true },
     ],
   },
@@ -102,11 +102,11 @@ const SANDBOX_TEMPLATES: SandboxTemplate[] = [
     secretPin: "Estate Code #9042 • Park on lawn",
     bringList: ["🔥 4x Sekelbos Wood", "🧊 6x Bags of Ice", "🥗 Potato Salad"],
     initialSquad: [
-      { name: "Riaan & Ané (+1)", rail: "Capitec Pay", item: "🔥 4x Sekelbos Wood", paid: true },
-      { name: "Sipho Dladla", rail: "Capitec Pay", item: "🧊 6x Bags of Ice", paid: true },
-      { name: "Francois du Toit", rail: "Apple Pay", item: "🥗 Potato Salad", paid: true },
+      { name: "Riaan & Ané (+1)", rail: "Capitec PayMe", item: "🔥 4x Sekelbos Wood", paid: true },
+      { name: "Sipho Dladla", rail: "Capitec PayMe", item: "🧊 6x Bags of Ice", paid: true },
+      { name: "Francois du Toit", rail: "PayShap", item: "🥗 Potato Salad", paid: true },
       { name: "Thabo Mbeki-K", rail: "Instant EFT", item: "Full Spitbraai", paid: true },
-      { name: "Zintle Dlamini", rail: "Capitec Pay", item: "Full Spitbraai", paid: true },
+      { name: "Zintle Dlamini", rail: "Capitec PayMe", item: "Full Spitbraai", paid: true },
     ],
   },
   {
@@ -124,21 +124,21 @@ const SANDBOX_TEMPLATES: SandboxTemplate[] = [
     secretPin: "Pergola Table 4 • Amounts Hidden",
     bringList: ["🎂 Cupcake Platter", "🎈 Helium Arch"],
     initialSquad: [
-      { name: "Mbali Khumalo", rail: "Capitec Pay", item: "🎂 Cupcake Platter", paid: true },
-      { name: "Nomvula K", rail: "Capitec Pay", item: "🎈 Helium Arch", paid: true },
-      { name: "Ané van der Walt", rail: "Apple Pay", item: "Gift Kitty", paid: true },
+      { name: "Mbali Khumalo", rail: "Capitec PayMe", item: "🎂 Cupcake Platter", paid: true },
+      { name: "Nomvula K", rail: "Capitec PayMe", item: "🎈 Helium Arch", paid: true },
+      { name: "Ané van der Walt", rail: "PayShap", item: "Gift Kitty", paid: true },
       { name: "Fatima Patel", rail: "Instant EFT", item: "Gift Kitty", paid: true },
     ],
   },
 ];
 
 const EXTRA_SIMULATED_GUESTS = [
-  { name: "Bongani Ndlovu", rail: "Capitec Pay" as const, item: "Locked in 8s ⚡" },
-  { name: "Chloe Botha", rail: "Apple Pay" as const, item: "Locked in 6s ⚡" },
-  { name: "Lindiwe Buthelezi", rail: "Capitec Pay" as const, item: "Locked in 9s ⚡" },
+  { name: "Bongani Ndlovu", rail: "Capitec PayMe" as const, item: "Locked in 8s ⚡" },
+  { name: "Chloe Botha", rail: "PayShap" as const, item: "Locked in 6s ⚡" },
+  { name: "Lindiwe Buthelezi", rail: "Capitec PayMe" as const, item: "Locked in 9s ⚡" },
   { name: "Sarel v.d. Westhuizen", rail: "Instant EFT" as const, item: "Locked in 11s ⚡" },
-  { name: "Zola Mokoena", rail: "Capitec Pay" as const, item: "Locked in 7s ⚡" },
-  { name: "Kabelo Sithole", rail: "Apple Pay" as const, item: "Locked in 5s ⚡" },
+  { name: "Zola Mokoena", rail: "Capitec PayMe" as const, item: "Locked in 7s ⚡" },
+  { name: "Kabelo Sithole", rail: "PayShap" as const, item: "Locked in 5s ⚡" },
 ];
 
 export default function Redesign1ReceiptSandbox() {
@@ -663,7 +663,7 @@ export default function Redesign1ReceiptSandbox() {
               </h2>
             </div>
             <p className="font-mono text-xs font-bold text-[#475569]">
-              12 SA BANKS • CAPITEC PAY • APPLE PAY • INSTANT EFT • SPOT-SWAP
+              12 SA BANKS • DIRECT PAYSHAP • CAPITEC PAYME • INSTANT EFT • SPOT-SWAP
             </p>
           </div>
 

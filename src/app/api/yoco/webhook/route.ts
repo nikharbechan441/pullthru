@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
-import { markOrderPaidAndCreateRsvp, getOrderByReference, updateEvent, getEventBySlug } from "@/lib/store";
+import { updateEvent, getEventBySlug } from "@/lib/store";
 
 function verifyYocoSignature(
   rawBody: string,
@@ -95,7 +95,16 @@ export async function POST(req: NextRequest) {
       const type = metadata?.type;
 
       if (type === "host_pass" && metadata?.slug) {
-        const minPassCents = metadata?.passType === "club" ? 7900 : 2900;
+        const tierMinCents: Record<string, number> = {
+          r29: 2900,
+          r79: 7900,
+          r790: 79000,
+          r299: 29900,
+          r2990: 299000,
+        };
+        const tierKey = String(metadata?.tierId || "").toLowerCase();
+        const minPassCents =
+          tierMinCents[tierKey] ?? (metadata?.passType === "club" ? 7900 : 2900);
         if (payload?.amount === undefined || Number(payload.amount) < minPassCents) {
           return NextResponse.json(
             { error: "Underpaid or missing host pass amount" },
@@ -103,6 +112,13 @@ export async function POST(req: NextRequest) {
           );
         }
         const slug = String(metadata.slug);
+        if (slug === "for-venues") {
+          return NextResponse.json({
+            received: true,
+            venue_pass_activated: true,
+            tierId: tierKey || "r299",
+          });
+        }
         const eventResult = await getEventBySlug(slug);
         if (eventResult && eventResult.event) {
           await updateEvent(eventResult.event.slug, {
@@ -116,20 +132,14 @@ export async function POST(req: NextRequest) {
       }
 
       if (orderRef) {
-        const order = await getOrderByReference(String(orderRef));
-        if (order && order.status !== "paid") {
-          if (
-            payload?.amount === undefined ||
-            Number(payload.amount) < order.total_charged_cents
-          ) {
-            return NextResponse.json(
-              { error: "Underpaid or missing order amount" },
-              { status: 400 }
-            );
-          }
-          await markOrderPaidAndCreateRsvp(String(orderRef));
-          return NextResponse.json({ received: true, rsvp_unlocked: true });
-        }
+        console.warn(
+          "[YOCO WEBHOOK] Ignoring retired custodial guest orderRef:",
+          String(orderRef)
+        );
+        return NextResponse.json({
+          received: true,
+          legacy_custodial_retired: true,
+        });
       }
     }
 

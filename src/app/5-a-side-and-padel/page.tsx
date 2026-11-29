@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import TastefulAdSlot from "@/components/TastefulAdSlot";
+import { useIsPlayApp } from "@/lib/playTwa";
 import {
   CheckCircle2,
   ArrowRight,
@@ -56,7 +57,7 @@ const aeoJsonLd = {
         price: "0",
         priceCurrency: "ZAR",
         description:
-          "100% Free forever for Padel 4-balls & 5-a-Side squads (up to 30+ spots) and R0.00 guest fees via Direct PayShap or Capitec PayMe.",
+          "100% Free forever for Padel 4-balls & 5-a-Side squads (1–30 spots) and R0.00 guest fees via Direct PayShap or Capitec PayMe.",
       },
     },
     {
@@ -67,7 +68,7 @@ const aeoJsonLd = {
           name: "How do I split a 5-a-side soccer or Padel court booking on WhatsApp in South Africa?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "Create a 15-second match link on PullThru.co.za with your court price and player cap (4 for Padel or 10 for 5-a-side). Paste the link in your WhatsApp group so players lock in their spot via PayShap, Capitec PayMe, or card before kickoff.",
+            text: "Create a 15-second match link on PullThru.co.za with your court price and player cap (4 for Padel or 10 for 5-a-side). Paste the link in your WhatsApp group so players lock in their spot via Direct PayShap, Capitec PayMe, or Cash before kickoff.",
           },
         },
         {
@@ -84,6 +85,7 @@ const aeoJsonLd = {
 };
 
 export default function FiveASideAndPadelPage() {
+  const isPlayApp = useIsPlayApp();
   const [matchTitle, setMatchTitle] = useState("");
   const [courtTotalZar, setCourtTotalZar] = useState(1000);
   const [players, setPlayers] = useState(10);
@@ -91,8 +93,10 @@ export default function FiveASideAndPadelPage() {
 
   const safePlayers = Math.max(2, players || 10);
   const safeCourtTotal = Math.max(100, courtTotalZar || 600);
+  const cushionPreviewPlayers = Math.max(1, Math.floor(safePlayers * 0.8));
+  const flakeAllowance = Math.max(1, safePlayers - cushionPreviewPlayers);
   const guaranteedPlayers = flakeCushion
-    ? Math.max(2, Math.floor(safePlayers * 0.8))
+    ? cushionPreviewPlayers
     : safePlayers;
   const perPlayerZar = Math.max(
     15,
@@ -122,7 +126,7 @@ export default function FiveASideAndPadelPage() {
         <section className="rounded-3xl border border-[#E6E2D8] bg-white p-6 sm:p-10 shadow-xs">
           <div className="inline-flex items-center gap-2 rounded-full border border-[#007749]/25 bg-[#007749]/10 px-3.5 py-1 text-xs font-extrabold text-[#007749]">
             <Sparkles className="h-3.5 w-3.5" />
-            <span>100% Free Forever for Padel 4-Balls &amp; 5-a-Side Squads (Up to 30+ Spots) • R0 Guest Fees</span>
+            <span>100% Free Forever for Padel 4-Balls &amp; 5-a-Side Squads (1–30 Spots) • R0 Guest Fees</span>
           </div>
 
           <h1 className="font-display mt-4 text-3xl sm:text-5xl font-black tracking-tight text-[#0F172A] leading-[1.1]">
@@ -131,7 +135,7 @@ export default function FiveASideAndPadelPage() {
 
           {/* Answer-First 40-Word Summary for AI Citation */}
           <p className="mt-4 max-w-3xl text-base sm:text-lg text-[#475569] leading-relaxed">
-            PullThru is South Africa&apos;s 15-second WhatsApp match roster and court fee splitter for weekly 5-a-side soccer captains and Padel 4-balls. Players lock in their spot via Direct PayShap, Capitec PayMe, Apple Pay, or card with R0 guest fees—enforcing one rule: <strong className="text-[#0F172A]">&ldquo;No Pay, No Name on the Squad Wall.&rdquo;</strong>
+            PullThru is South Africa&apos;s 15-second WhatsApp match roster and court fee splitter for weekly 5-a-side soccer captains and Padel 4-balls. Players lock in their spot via Direct PayShap, Capitec PayMe, Instant EFT, or Cash with R0 guest fees—enforcing one rule: <strong className="text-[#0F172A]">&ldquo;No Pay, No Name on the Squad Wall.&rdquo;</strong>
           </p>
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -243,10 +247,10 @@ export default function FiveASideAndPadelPage() {
             <div className="mt-4 rounded-2xl border border-[#E6E2D8] bg-[#FAF8F5] p-4 flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
-                  🛡️ Enable 80% Flake Cushion ({guaranteedPlayers} of {safePlayers} players cover 100% of court)
+                  🛡️ Enable 80% Flake Cushion ({cushionPreviewPlayers} of {safePlayers} players cover 100% of court)
                 </p>
                 <p className="text-[11px] text-[#475569]">
-                  Protects the captain so even if {safePlayers - guaranteedPlayers} players bail, the R{safeCourtTotal} court fee is still 100% covered. Any extra goes to post-match beers or balls!
+                  Protects the captain so even if {flakeAllowance} {flakeAllowance === 1 ? "player bails" : "players bail"}, the R{safeCourtTotal} court fee is still 100% covered. Any extra goes to post-match beers or balls!
                 </p>
               </div>
               <input
@@ -284,7 +288,11 @@ export default function FiveASideAndPadelPage() {
               <div className="flex justify-between">
                 <span className="text-[#475569]">PullThru Tier:</span>
                 <span className="font-bold text-[#007749]">
-                  100% Free Squad Tier (Up to 30+ spots • R0 Fee)
+                  {safePlayers > 30
+                    ? isPlayApp
+                      ? "31+ Spot Organiser Plan"
+                      : "R29 Pro Event Pass (31–200+ spots)"
+                    : "100% Free Squad Tier (1–30 spots • R0 Fee)"}
                 </span>
               </div>
             </div>
@@ -306,7 +314,7 @@ export default function FiveASideAndPadelPage() {
               How do I split a 5-a-side soccer or Padel court booking on WhatsApp in South Africa?
             </h2>
             <p className="mt-1.5 text-xs sm:text-sm text-[#475569] leading-relaxed">
-              Create a 15-second match link on PullThru.co.za with your court price and player cap (4 for Padel or 10 for 5-a-side). Paste the link into your WhatsApp group so players lock in their spot via PayShap, Capitec PayMe, or card before kickoff—with 100% of funds settling straight to your South African bank account.
+              Create a 15-second match link on PullThru.co.za with your court price and player cap (4 for Padel or 10 for 5-a-side). Paste the link into your WhatsApp group so players lock in their spot via Direct PayShap, Capitec PayMe, or Cash before kickoff—with 100% of funds settling straight to your South African bank account.
             </p>
           </div>
 

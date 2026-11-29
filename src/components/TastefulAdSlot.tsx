@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Script from "next/script";
 import { Sparkles, ArrowUpRight, ShieldCheck } from "lucide-react";
+import { detectPlayTwaSync, useIsPlayApp } from "@/lib/playTwa";
 
 declare global {
   interface Window {
@@ -37,11 +38,11 @@ const CONTEXT_PARTNER_COPY = {
   },
   sport: {
     badge: "5-a-Side & Padel Captain Partner",
-    headline: "Run Weekly 5-a-Side or Padel Matches? Clone Your Squad Link in 10 Seconds",
+    headline: "Run Weekly 5-a-Side or Padel Matches? Clone Your Squad Link in 15 Seconds",
     subtext:
-      "Stop re-typing bank details every Tuesday. Run 4 to 25+ spot games 100% free (R0 fees), with auto-bib teams and 1-tap PayShap roll-call.",
-    ctaLabel: "Explore 5-a-Side & Padel Tools →",
-    ctaHref: "/5-a-side-and-padel",
+      "Stop re-typing bank details every Tuesday. Run 1–30 spot games 100% free (R0 fees), with auto-bib teams and 1-tap PayShap roll-call.",
+    ctaLabel: "Explore Club & Venue Booking Tools →",
+    ctaHref: "/for-venues",
   },
   general: {
     badge: "South African Group Bookings Partner",
@@ -60,10 +61,26 @@ export default function TastefulAdSlot({
   showProRemoveHint = false,
   className = "",
 }: TastefulAdSlotProps) {
+  const isPlayApp = useIsPlayApp();
+  const [isClientWebReady, setIsClientWebReady] = useState(false);
+  const [isProdAdHost, setIsProdAdHost] = useState(false);
+  const insRef = useRef<HTMLModElement | null>(null);
   const partner = CONTEXT_PARTNER_COPY[context] || CONTEXT_PARTNER_COPY.general;
   const isDark = variant === "dark";
 
   useEffect(() => {
+    if (!detectPlayTwaSync()) {
+      setIsClientWebReady(true);
+      const host = typeof window !== "undefined" ? window.location.hostname : "";
+      setIsProdAdHost(host === "pullthru.co.za" || host === "www.pullthru.co.za");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isClientWebReady || !isProdAdHost || isPlayApp || detectPlayTwaSync()) return;
+    const insEl = insRef.current;
+    if (!insEl || insEl.getAttribute("data-adsbygoogle-status")) return;
+    if (insEl.offsetParent === null || insEl.getBoundingClientRect().width <= 0) return;
     try {
       if (typeof window !== "undefined") {
         (window.adsbygoogle = window.adsbygoogle || []).push({});
@@ -71,22 +88,28 @@ export default function TastefulAdSlot({
     } catch {
       // Safe no-op when AdBlocker is active or AdSense account is pending review
     }
-  }, []);
+  }, [isClientWebReady, isProdAdHost, isPlayApp]);
+
+  if (!isClientWebReady || isPlayApp) {
+    return null;
+  }
 
   return (
     <aside
-      aria-label="Sponsored Advertisement"
+      aria-label="PullThru Tool"
       data-testid="tasteful-ad-slot"
       className={`mx-auto w-full max-w-5xl ${className}`}
     >
       {/* Lazy-loaded Google AdSense script so Lighthouse LCP/TBT remain 95+ */}
-      <Script
-        id="pullthru-adsense-loader"
-        async
-        strategy="lazyOnload"
-        src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${DEFAULT_ADSENSE_CLIENT}`}
-        crossOrigin="anonymous"
-      />
+      {isProdAdHost && (
+        <Script
+          id="pullthru-adsense-loader"
+          async
+          strategy="lazyOnload"
+          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${DEFAULT_ADSENSE_CLIENT}`}
+          crossOrigin="anonymous"
+        />
+      )}
 
       <div
         className={`relative overflow-hidden rounded-2xl border px-4 py-3.5 sm:px-5 sm:py-4 transition ${
@@ -105,7 +128,7 @@ export default function TastefulAdSlot({
                   : "bg-[#FAF8F5] text-[#64748B] border border-[#E6E2D8]"
               }`}
             >
-              Sponsored • AdSense
+              PullThru Tool
             </span>
             <span
               className={`text-[11px] font-bold ${
@@ -129,14 +152,17 @@ export default function TastefulAdSlot({
         </div>
 
         {/* Official Google AdSense Responsive Unit Container */}
-        <ins
-          className="adsbygoogle block w-full overflow-hidden"
-          style={{ display: "block", minHeight: "1px" }}
-          data-ad-client={DEFAULT_ADSENSE_CLIENT}
-          data-ad-slot={slotId}
-          data-ad-format="auto"
-          data-full-width-responsive="true"
-        />
+        {isProdAdHost && (
+          <ins
+            ref={insRef}
+            className="adsbygoogle block w-full overflow-hidden"
+            style={{ display: "block", minHeight: "1px" }}
+            data-ad-client={DEFAULT_ADSENSE_CLIENT}
+            data-ad-slot={slotId}
+            data-ad-format="auto"
+            data-full-width-responsive="true"
+          />
+        )}
 
         {/* Sleek Native Partner Card (Always provides high-utility SA value while AdSense reviews domain or when AdBlocker is on) */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">

@@ -23,10 +23,15 @@ import {
 } from "@/lib/popEngine";
 import { PaymentChannel, RsvpStatus } from "@/types/database";
 import {
+  ATTENDEE_SESSION_COOKIE,
+  buildSecureCookieHeader,
+  enforcePayloadLimit,
   enforceRateLimit,
   enforceSameOrigin,
   sanitizeErrorMessage,
+  signSessionCookieValue,
 } from "@/lib/security";
+import { verifyTurnstileToken } from "@/lib/turnstile";
 
 const SEED_HOST_TOKENS = new Set([
   "host-secret-tariq-fives",
@@ -58,7 +63,10 @@ export async function POST(request: NextRequest) {
     const originErr = enforceSameOrigin(request);
     if (originErr) return originErr;
 
-    const rateErr = enforceRateLimit(request, "rsvp:post", 25, 60_000);
+    const payloadErr = enforcePayloadLimit(request, 65_536);
+    if (payloadErr) return payloadErr;
+
+    const rateErr = enforceRateLimit(request, "rsvp:post", 10, 5 * 60_000);
     if (rateErr) return rateErr;
 
     let body: Record<string, any>;
@@ -70,6 +78,13 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    const turnstileErr = await verifyTurnstileToken({
+      request,
+      token: body.turnstileToken || body.cf_turnstile_response,
+      expectedAction: "rsvp_submit",
+    });
+    if (turnstileErr) return turnstileErr;
 
     let {
       slug,
@@ -701,12 +716,14 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const safeRsvpResponse = {
+      ...rsvp,
+      gate_pin: canUnlockPin ? deriveGatePin(rsvp.swap_token || rsvp.id) : null,
+    };
+
     return NextResponse.json(
       {
-        rsvp: {
-          ...rsvp,
-          gate_pin: deriveGatePin(rsvp.swap_token || rsvp.id),
-        },
+        rsvp: safeRsvpResponse,
         event: safeUpdatedEvent,
       },
       { status: 201 }
@@ -730,6 +747,9 @@ export async function PATCH(request: NextRequest) {
     const originErr = enforceSameOrigin(request);
     if (originErr) return originErr;
 
+    const payloadErr = enforcePayloadLimit(request, 65_536);
+    if (payloadErr) return payloadErr;
+
     let body: Record<string, any>;
     try {
       body = await request.json();
@@ -751,7 +771,7 @@ export async function PATCH(request: NextRequest) {
 
     const rateErr =
       action === "recover_pass"
-        ? enforceRateLimit(request, "rsvp:recover_pass", 6, 60_000)
+        ? enforceRateLimit(request, "rsvp:recover_pass", 5, 15 * 60_000)
         : enforceRateLimit(request, "rsvp:patch", 25, 60_000);
     if (rateErr) return rateErr;
 
@@ -874,19 +894,23 @@ export async function PATCH(request: NextRequest) {
     }
 
     if (action === "recover_pass") {
+      const turnstileErr = await verifyTurnstileToken({
+        request,
+        token: body.turnstileToken || body.cf_turnstile_response,
+        expectedAction: "recover_pass",
+      });
+      if (turnstileErr) return turnstileErr;
+
       const buyerWhatsapp =
         body.buyerWhatsapp ||
         body.buyer_whatsapp ||
         body.whatsappNumber ||
         body.whatsapp_number ||
         "";
-      const buyerName =
-        body.buyerName ||
-        body.buyer_name ||
-        body.guestName ||
-        body.guest_name ||
-        "";
-      if (!String(buyerWhatsapp).trim() && !String(buyerName).trim()) {
+      const popRefLast6 =
+        body.popRefLast6 || body.pop_ref_last6 || body.popRef || "";
+
+      if (!String(buyerWhatsapp).trim()) {
         return NextResponse.json(
           { error: "Please enter the WhatsApp number used at checkout to find your pass." },
           { status: 400 }
@@ -896,7 +920,7 @@ export async function PATCH(request: NextRequest) {
       const recovered = await recoverGuestPass({
         slug: String(slug),
         buyerWhatsapp: String(buyerWhatsapp),
-        buyerName: String(buyerName),
+        popRefLast6: String(popRefLast6),
       });
 
       if (!recovered) {
@@ -914,29 +938,34 @@ export async function PATCH(request: NextRequest) {
         passQuery.set("ref", recovered.order.paystack_reference);
       }
       passQuery.set("rsvpId", recovered.rsvp.id);
-      if (recovered.recovered_swap_token || recovered.rsvp.swap_token) {
-        passQuery.set(
-          "swapToken",
-          String(recovered.recovered_swap_token || recovered.rsvp.swap_token)
-        );
-      }
 
-      return NextResponse.json(
+      const sessionCookieVal = signSessionCookieValue({
+        eventId: recovered.rsvp.event_id,
+        rsvpId: recovered.rsvp.id,
+        slug: String(slug),
+        exp: Date.now() + 1000 * 60 * 60 * 24 * 7,
+      });
+
+      const response = NextResponse.json(
         {
           rsvp: {
             ...recovered.rsvp,
-            gate_pin:
-              recovered.rsvp.gate_pin ||
-              deriveGatePin(recovered.rsvp.swap_token || recovered.rsvp.id),
+            swap_token: "",
+            gate_pin: recovered.rsvp.gate_pin ?? null,
           },
           order: recovered.order,
           secret_location_pin: recovered.secret_location_pin,
-          recovered_swap_token: recovered.recovered_swap_token || null,
+          recovered_swap_token: null,
           passUrl: `/e/${encodeURIComponent(String(slug))}/success?${passQuery.toString()}`,
-          message: "Pass recovered! Your Boarding Pass & Gate PIN are unlocked.",
+          message: "Pass recovered! Your Boarding Pass & Gate PIN are unlocked via secure session.",
         },
         { status: 200 }
       );
+      response.headers.append(
+        "Set-Cookie",
+        buildSecureCookieHeader(ATTENDEE_SESSION_COOKIE, sessionCookieVal)
+      );
+      return response;
     }
 
     if (action === "toggle_privacy") {

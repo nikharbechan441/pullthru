@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Navbar, { SouthAfricaFlagSvg } from "@/components/Navbar";
+import TurnstileWidget from "@/components/TurnstileWidget";
 import TastefulAdSlot from "@/components/TastefulAdSlot";
 import SegmentedControl from "@/components/SegmentedControl";
 import BottomSheetDrawer from "@/components/BottomSheetDrawer";
@@ -20,6 +21,9 @@ import {
   normalizeSaPhone,
 } from "@/lib/fees";
 import { BANTER_BADGES, SA_BANKS, getBanterBadgesForEvent } from "@/lib/compliance";
+import { detectPlayTwaSync, useIsPlayApp } from "@/lib/playTwa";
+import { IS_PLAY_STORE_LIVE, PLAY_STORE_URL } from "@/lib/playStoreConfig";
+import { formatSaEventDate } from "@/lib/dateFormat";
 import {
   parseSaBankSms,
   validatePopFile,
@@ -153,6 +157,8 @@ export default function EventWallAndCheckoutPage() {
   const [recoverError, setRecoverError] = useState<string | null>(null);
 
   const [disputeSwapTokenInput, setDisputeSwapTokenInput] = useState("");
+  const [rsvpConsentAccepted, setRsvpConsentAccepted] = useState(true);
+  const [rsvpTurnstileToken, setRsvpTurnstileToken] = useState("");
   const [disputeReasonInput, setDisputeReasonInput] = useState("Host cancelled the event & hasn't refunded");
   const [disputeSubmitting, setDisputeSubmitting] = useState(false);
   const [disputeSuccessMsg, setDisputeSuccessMsg] = useState<string | null>(null);
@@ -205,10 +211,11 @@ export default function EventWallAndCheckoutPage() {
   const [customAnswer, setCustomAnswer] = useState<string>("");
   const [isAnonymousOnWall, setIsAnonymousOnWall] = useState<boolean>(false);
 
-  const [paymentChannel, setPaymentChannel] =
-    useState<PaymentChannel>("apple_pay");
+  const isPlayApp = useIsPlayApp();
+  const [showPaymentDetails, setShowPaymentDetails] = useState<boolean>(false);
+  const [paydayReminderOptIn, setPaydayReminderOptIn] = useState<boolean>(false);
   const [checkoutPaymentMethod, setCheckoutPaymentMethod] =
-    useState<"gateway" | "direct_payshap" | "cash_on_arrival">("direct_payshap");
+    useState<"direct_payshap" | "cash_on_arrival">("direct_payshap");
   const [showOptionalPopVerifier, setShowOptionalPopVerifier] =
     useState<boolean>(false);
   const [cpaS49Accepted, setCpaS49Accepted] = useState<boolean>(true);
@@ -224,8 +231,9 @@ export default function EventWallAndCheckoutPage() {
   const [copiedShapId, setCopiedShapId] = useState<boolean>(false);
   const [copiedAccNum, setCopiedAccNum] = useState<boolean>(false);
   const [showProBoostModal, setShowProBoostModal] = useState<boolean>(false);
-  const [proBoostTier, setProBoostTier] = useState<"r29" | "r79" | "r790" | "r249">("r29");
+  const [proBoostTier, setProBoostTier] = useState<"r29" | "r79" | "r790">("r29");
   const [proBoostMethod, setProBoostMethod] = useState<"yoco" | "payshap">("yoco");
+  const [proBoostYocoLoading, setProBoostYocoLoading] = useState<boolean>(false);
   const [proBoostRefInput, setProBoostRefInput] = useState<string>("");
   const [proBoostSubmitting, setProBoostSubmitting] = useState<boolean>(false);
   const [proBoostError, setProBoostError] = useState<string | null>(null);
@@ -243,7 +251,10 @@ export default function EventWallAndCheckoutPage() {
       const rawDraft = localStorage.getItem(`pullthru_draft_${slug}`);
       if (rawDraft) {
         const parsed = JSON.parse(rawDraft);
-        if (parsed.buyerName && !buyerName) setBuyerName(String(parsed.buyerName));
+        const restoredName = String(parsed.buyerName || "").trim();
+        if (restoredName && !/^test\s*player$/i.test(restoredName) && !buyerName) {
+          setBuyerName(restoredName);
+        }
         if (parsed.buyerWhatsapp && !buyerWhatsapp) setBuyerWhatsapp(String(parsed.buyerWhatsapp));
         if (parsed.plusOneInput && !plusOneInput) setPlusOneInput(String(parsed.plusOneInput));
         if (parsed.comment && !comment) setComment(String(parsed.comment));
@@ -296,11 +307,6 @@ export default function EventWallAndCheckoutPage() {
     }
   };
 
-  // Interactive Capitec Pay / Paystack SA Biometric Approval Overlay
-  const [showApprovalOverlay, setShowApprovalOverlay] = useState<boolean>(false);
-  const [approvalStep, setApprovalStep] = useState<"prompt" | "processing">(
-    "prompt"
-  );
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [submittingRsvp, setSubmittingRsvp] = useState<boolean>(false);
   const [paydayPromiseSuccess, setPaydayPromiseSuccess] = useState<
@@ -427,11 +433,24 @@ export default function EventWallAndCheckoutPage() {
       if (typeof window !== "undefined") {
         try {
           const urlParams = new URLSearchParams(window.location.search);
-          const urlHostToken = urlParams.get("hostToken");
+          const hashMatch = window.location.hash.match(/(?:^#|&)host=([^&]+)/i);
+          const hashHostToken = hashMatch ? decodeURIComponent(hashMatch[1]) : null;
+          const urlHostToken = hashHostToken || urlParams.get("hostToken");
           const localHostToken = localStorage.getItem(`pullthru_host_${slug}`);
           if (urlHostToken) {
             hostToken = urlHostToken;
             localStorage.setItem(`pullthru_host_${slug}`, urlHostToken);
+            // Strip #host= or ?hostToken= immediately so secrets never linger in browser history or Referer
+            try {
+              const cleanUrl = new URL(window.location.href);
+              cleanUrl.searchParams.delete("hostToken");
+              if (cleanUrl.hash && /host=/i.test(cleanUrl.hash)) {
+                cleanUrl.hash = "";
+              }
+              window.history.replaceState(null, "", cleanUrl.pathname + cleanUrl.search);
+            } catch {
+              // ignore history errors
+            }
           } else if (localHostToken) {
             hostToken = localHostToken;
           }
@@ -754,6 +773,19 @@ export default function EventWallAndCheckoutPage() {
         setHostMode(true);
         setShowCreatedBanner(true);
       }
+      if (
+        !detectPlayTwaSync() &&
+        urlParams.get("yoco_success") === "true" &&
+        urlParams.get("pass_unlocked")
+      ) {
+        const unlockedTier = urlParams.get("pass_unlocked") || "r29";
+        setHostMode(true);
+        setShowProBoostModal(true);
+        setProBoostRefInput(`YOCO-${unlockedTier.toUpperCase()}-${Date.now().toString().slice(-6)}`);
+        setProBoostSuccess(
+          "⚡ Yoco payment confirmed! Tap Confirm below if your event pass isn't active yet."
+        );
+      }
 
       const unlockedSlugs = JSON.parse(
         localStorage.getItem("pullthru_unlocked_events") || "[]"
@@ -770,7 +802,6 @@ export default function EventWallAndCheckoutPage() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setShowApprovalOverlay(false);
         setShowCashModal(false);
         setShowPostponeModal(false);
       }
@@ -911,10 +942,15 @@ export default function EventWallAndCheckoutPage() {
           buyerEmail: buyerEmail.trim() || undefined,
         })
       );
+      const isConfirmedPass =
+        !rsvp ||
+        rsvp.status === "locked_paid" ||
+        rsvp.status === "going_free" ||
+        Boolean(rsvp.checked_in);
       const unlockedSlugs = JSON.parse(
         localStorage.getItem("pullthru_unlocked_events") || "[]"
       ) as string[];
-      if (slug && !unlockedSlugs.includes(slug)) {
+      if (isConfirmedPass && slug && !unlockedSlugs.includes(slug)) {
         unlockedSlugs.push(slug);
         localStorage.setItem(
           "pullthru_unlocked_events",
@@ -934,7 +970,9 @@ export default function EventWallAndCheckoutPage() {
         tokens[rsvp.id] = rsvp.swap_token;
         localStorage.setItem("pullthru_swap_tokens", JSON.stringify(tokens));
       }
-      setHasUnlockedPin(true);
+      if (isConfirmedPass) {
+        setHasUnlockedPin(true);
+      }
     } catch {
       // ignore localStorage errors
     }
@@ -1018,10 +1056,6 @@ export default function EventWallAndCheckoutPage() {
       setCheckoutError("Please enter your name so the crew sees you on the wall.");
       return;
     }
-    if (checkoutPaymentMethod === "gateway" && !isFreeCheckout && !buyerWhatsapp.trim()) {
-      setCheckoutError("Please enter your WhatsApp number for your instant card receipt.");
-      return;
-    }
 
     const minPotZar = event?.min_pot_contribution_zar || 15;
     if (event?.mode === "pot" && unitBasePriceZar < minPotZar) {
@@ -1078,9 +1112,6 @@ export default function EventWallAndCheckoutPage() {
         }
         const freeRef = `FREE_RSVP_${Date.now()}`;
         saveGuestProfileAndUnlock(data?.rsvp, freeRef);
-        const swapTokenParam = data?.rsvp?.swap_token
-          ? `&swapToken=${encodeURIComponent(data.rsvp.swap_token)}`
-          : "";
         const compNameParam = companyName.trim()
           ? `&companyName=${encodeURIComponent(companyName.trim())}`
           : "";
@@ -1090,7 +1121,7 @@ export default function EventWallAndCheckoutPage() {
         router.push(
           `/e/${slug}/success?ref=${freeRef}&rsvpId=${
             data?.rsvp?.id || ""
-          }${swapTokenParam}${compNameParam}${compVatParam}`
+          }${compNameParam}${compVatParam}`
         );
       } catch (err) {
         setCheckoutError(
@@ -1105,12 +1136,6 @@ export default function EventWallAndCheckoutPage() {
     // Cash on Arrival: Reserve spot without card or app
     if (checkoutPaymentMethod === "cash_on_arrival") {
       await handleReserveCashOnArrival();
-      return;
-    }
-
-    // Instant Gateway (Apple Pay / Card / Capitec Pay) executes checkout directly without a redundant modal
-    if (checkoutPaymentMethod === "gateway") {
-      await handleConfirmBiometricPayment();
       return;
     }
 
@@ -1157,7 +1182,10 @@ export default function EventWallAndCheckoutPage() {
         const refNote = cleanSms ? `PayShap Ref: ${cleanSms.slice(0, 80)}` : `Ref: ${refCode}`;
         const resolvedComment = customBringItem.trim()
           ? `${comment.trim() ? comment.trim() + " • " : ""}[Bringing: ${customBringItem.trim()}]`
-          : comment.trim() || `Sent PayShap (${refNote})! Pulling through 🔥`;
+          : comment.trim() ||
+            (cleanSms
+              ? `PayShap reference shared (${refNote}) — pending host approval`
+              : `Spot requested (${refNote}) — pending host approval`);
 
         const res = await fetch("/api/rsvp", {
           method: "POST",
@@ -1178,7 +1206,7 @@ export default function EventWallAndCheckoutPage() {
             claimed_item_id: claimedItemId || null,
             custom_answer: customAnswer.trim() || null,
             is_anonymous_on_wall: isAnonymousOnWall,
-            badge_label: "📲 PayShap Sent",
+            badge_label: cleanSms ? "📲 PayShap Sent" : "⏳ Pending Host Approval",
             guest_whatsapp: buyerWhatsapp.trim() || null,
           }),
         });
@@ -1194,11 +1222,8 @@ export default function EventWallAndCheckoutPage() {
         saveGuestProfileAndUnlock(data?.rsvp, shapRef);
         triggerHaptic("success");
         setIsCheckoutDrawerOpen(false);
-        const swapTokenParam = data?.rsvp?.swap_token
-          ? `&swapToken=${encodeURIComponent(data.rsvp.swap_token)}`
-          : "";
         router.push(
-          `/e/${slug}/success?ref=${shapRef}&rsvpId=${data?.rsvp?.id || ""}${swapTokenParam}`
+          `/e/${slug}/success?ref=${shapRef}&rsvpId=${data?.rsvp?.id || ""}`
         );
       } catch (err) {
         setCheckoutError(
@@ -1268,9 +1293,6 @@ export default function EventWallAndCheckoutPage() {
       const popRef = `DIRECT_POP_${Date.now()}`;
       saveGuestProfileAndUnlock(data?.rsvp, popRef);
       setSettlingRsvpId(null);
-      const swapTokenParam = data?.rsvp?.swap_token
-        ? `&swapToken=${encodeURIComponent(data.rsvp.swap_token)}`
-        : "";
       const compNameParam = companyName.trim()
         ? `&companyName=${encodeURIComponent(companyName.trim())}`
         : "";
@@ -1280,7 +1302,7 @@ export default function EventWallAndCheckoutPage() {
       router.push(
         `/e/${slug}/success?ref=${popRef}&rsvpId=${
           data?.rsvp?.id || ""
-        }${swapTokenParam}${compNameParam}${compVatParam}`
+        }${compNameParam}${compVatParam}`
       );
     } catch (err) {
       setCheckoutError(
@@ -1291,101 +1313,35 @@ export default function EventWallAndCheckoutPage() {
     }
   };
 
-  // Execute POST /api/yoco/checkout directly (preserving all guest fields)
-  const handleConfirmBiometricPayment = async () => {
+  // Launch real Yoco Hosted Checkout for Host SaaS Passes (R29 Event Pass / R79 Club Pass)
+  const handleStartYocoHostPass = async () => {
     if (!event) return;
-    setApprovalStep("processing");
-    setSubmittingRsvp(true);
-    setCheckoutError(null);
+    setProBoostYocoLoading(true);
+    setProBoostError(null);
 
     try {
-      const resolvedComment = customBringItem.trim()
-        ? `${comment.trim() ? comment.trim() + " • " : ""}[Bringing: ${customBringItem.trim()}]`
-        : comment.trim() || "Pulling through! Locked in 🔥";
-
       const res = await fetch("/api/yoco/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          type: "rsvp",
+          type: "host_pass",
           slug: event.slug,
-          buyerName: buyerName.trim(),
-          buyerWhatsapp: buyerWhatsapp.trim(),
-          buyerEmail: buyerEmail.trim() || undefined,
-          spotsCount,
-          plusOneNames: parsedPlusOneNames,
-          tierId: selectedTier?.id || undefined,
-          customAmountZar: event.mode === "pot" ? customPotAmountZar : undefined,
-          comment: resolvedComment,
-          claimedItemId: claimedItemId || undefined,
-          customAnswer: customAnswer.trim() || undefined,
-          isAnonymousOnWall,
-          badgeLabel: selectedBadge,
-          settlingRsvpId: settlingRsvpId || undefined,
+          tierId: proBoostTier,
         }),
       });
 
       const data = await res.json();
-      if (!res.ok) {
-        setShowApprovalOverlay(false);
-        setSubmittingRsvp(false);
+      if (!res.ok || !data?.redirectUrl) {
         throw new Error(
-          data?.error || "Yoco checkout initialization failed. Please try again."
+          data?.error || "Could not start Yoco checkout. Please try again or use Direct PayShap."
         );
       }
 
-      if (data?.rsvpId && data?.orderRef && typeof window !== "undefined") {
-        try {
-          localStorage.setItem(`pullthru_ref_${slug}`, data.orderRef);
-          localStorage.setItem(`pullthru_rsvpid_${slug}`, data.rsvpId);
-          if (data.swapToken) {
-            const storedTokens = JSON.parse(
-              localStorage.getItem("pullthru_swap_tokens") || "{}"
-            );
-            storedTokens[data.rsvpId] = data.swapToken;
-            localStorage.setItem("pullthru_swap_tokens", JSON.stringify(storedTokens));
-          }
-        } catch {
-          // ignore
-        }
-      }
-
-      const redirectUrl = data?.redirectUrl;
-      if (redirectUrl) {
-        if (typeof window !== "undefined") {
-          try {
-            localStorage.setItem(
-              "pullthru_guest_profile",
-              JSON.stringify({
-                buyerName: buyerName.trim(),
-                buyerWhatsapp: buyerWhatsapp.trim(),
-                buyerEmail: buyerEmail.trim() || undefined,
-              })
-            );
-            if (companyName.trim() || companyVat.trim()) {
-              localStorage.setItem(
-                `pullthru_corp_invoice_${slug}`,
-                JSON.stringify({
-                  companyName: companyName.trim(),
-                  companyVat: companyVat.trim(),
-                })
-              );
-            }
-          } catch {
-            // ignore storage errors
-          }
-        }
-        window.location.href = redirectUrl;
-        return;
-      }
-
-      setShowApprovalOverlay(false);
-      setSubmittingRsvp(false);
+      window.location.href = data.redirectUrl;
     } catch (err) {
-      setShowApprovalOverlay(false);
-      setSubmittingRsvp(false);
-      setCheckoutError(
-        err instanceof Error ? err.message : "Payment initialization failed."
+      setProBoostYocoLoading(false);
+      setProBoostError(
+        err instanceof Error ? err.message : "Could not launch Yoco checkout."
       );
     }
   };
@@ -1444,9 +1400,6 @@ export default function EventWallAndCheckoutPage() {
       triggerHaptic("success");
       setIsCheckoutDrawerOpen(false);
 
-      const swapTokenParam = data?.rsvp?.swap_token
-        ? `&swapToken=${encodeURIComponent(data.rsvp.swap_token)}`
-        : "";
       const compNameParam = companyName.trim()
         ? `&companyName=${encodeURIComponent(companyName.trim())}`
         : "";
@@ -1456,7 +1409,7 @@ export default function EventWallAndCheckoutPage() {
       router.push(
         `/e/${slug}/success?ref=${cashRef}&rsvpId=${
           data?.rsvp?.id || ""
-        }${swapTokenParam}${compNameParam}${compVatParam}`
+        }${compNameParam}${compVatParam}`
       );
     } catch (err) {
       setCheckoutError(err instanceof Error ? err.message : "Could not reserve cash spot.");
@@ -1474,6 +1427,13 @@ export default function EventWallAndCheckoutPage() {
     if (!buyerName.trim()) {
       setCheckoutError(
         "Please enter your name first so your crew knows whose Payday 25th Pledge is on the wall."
+      );
+      return;
+    }
+
+    if (!paydayReminderOptIn) {
+      setCheckoutError(
+        "Please tick the consent box before recording a Payday 25th Standby pledge (POPIA s69)."
       );
       return;
     }
@@ -1600,7 +1560,7 @@ export default function EventWallAndCheckoutPage() {
 
     const text =
       `🇿🇦 *${event.title.toUpperCase()}*\n` +
-      `📍 ${event.location_name} • 🗓️ ${event.event_date}\n\n` +
+      `📍 ${event.location_name} • 🗓️ ${formatSaEventDate(event.event_date)}\n\n` +
       `${statusHeader}\n` +
       (guestLines.length > 0
         ? guestLines.join("\n")
@@ -1702,7 +1662,7 @@ export default function EventWallAndCheckoutPage() {
 
     const text =
       `🇿🇦 *${event.title.toUpperCase()} — CONFIRMED SQUAD LIST* 📋\n` +
-      `📍 ${event.location_name} • 🗓️ ${event.event_date}\n\n` +
+      `📍 ${event.location_name} • 🗓️ ${formatSaEventDate(event.event_date)}\n\n` +
       `👥 *CONFIRMED PLAYERS (${confirmedRsvps.length}${
         event.max_spots ? `/${event.max_spots}` : ""
       }):*\n` +
@@ -1742,7 +1702,7 @@ export default function EventWallAndCheckoutPage() {
 
     const text =
       `🇿🇦 *${event.title.toUpperCase()} — SQUAD ROLL CALL & ROAST* 🔥\n` +
-      `📍 ${event.location_name} • 🗓️ ${event.event_date}\n\n` +
+      `📍 ${event.location_name} • 🗓️ ${formatSaEventDate(event.event_date)}\n\n` +
       `🏆 *MVPs Who Locked In First:*\n` +
       `🥇 #1 ${firstPayer} (Paid & Ready 🔥)\n` +
       (secondPayer ? `🥈 #2 ${secondPayer} (Spot Secured ⚽)\n` : "") +
@@ -1770,7 +1730,7 @@ export default function EventWallAndCheckoutPage() {
     const url = `${appOrigin}/e/${event.slug}`;
     const text =
       `🚨 *EMERGENCY SPOT OPEN — ${event.title.toUpperCase()}*\n` +
-      `📍 ${event.location_name} • 🗓️ ${event.event_date}\n\n` +
+      `📍 ${event.location_name} • 🗓️ ${formatSaEventDate(event.event_date)}\n\n` +
       `Someone just bailed for tonight's game! 😩\n` +
       `⚡ First player to tap the link and PayShap claims the bib immediately:\n` +
       `👉 ${url}`;
@@ -2066,7 +2026,7 @@ export default function EventWallAndCheckoutPage() {
       }
       setProBoostSuccess(
         data?.message ||
-          "⚡ Pro Event Boost Unlocked! Spots 7–100+, 1-Tap Weekly Clone, and CSV Export are now active."
+          "⚡ Pro Event Pass Unlocked! 31–200+ spots, CSV export, and ad-free squad wall are now active."
       );
     } catch {
       setProBoostError("Network error activating Pro Event Boost.");
@@ -2585,18 +2545,9 @@ export default function EventWallAndCheckoutPage() {
     );
   }
 
-  const formattedEventDate = (() => {
-    if (!event.event_date) return "Upcoming Session";
-    const parsed = new Date(event.event_date);
-    if (isNaN(parsed.getTime())) return event.event_date;
-    return parsed.toLocaleDateString("en-ZA", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  })();
+  const formattedEventDate = formatSaEventDate(event.event_date, {
+    fallback: "Upcoming Session",
+  });
 
   const hostBankDisplay =
     event.host_bank_name ||
@@ -2705,19 +2656,14 @@ export default function EventWallAndCheckoutPage() {
                       required
                       value={buyerName}
                       onChange={(e) => setBuyerName(e.target.value)}
-                      placeholder="e.g. Siya K"
+                      placeholder="e.g. Thabo M"
                       className="w-full rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] px-3.5 py-2.5 text-base sm:text-sm font-semibold text-[#0F172A] placeholder-[#475569]/60 focus:border-[#007749] focus:bg-white focus:outline-none"
                     />
                   </div>
 
                   <div>
                     <label htmlFor="checkout-buyer-whatsapp" className="mb-1 flex items-center justify-between text-xs font-bold text-[#0F172A]">
-                      <span>
-                        WhatsApp Number{" "}
-                        {checkoutPaymentMethod === "gateway" && !isFreeCheckout
-                          ? "*"
-                          : "(Optional)"}
-                      </span>
+                      <span>WhatsApp Number (Optional)</span>
                       <span className="text-[10px] font-normal text-[#64748B]">For gate PIN &amp; reminders</span>
                     </label>
                     <div className="relative flex items-center">
@@ -2728,10 +2674,12 @@ export default function EventWallAndCheckoutPage() {
                       <input
                         id="checkout-buyer-whatsapp"
                         type="tel"
-                        required={checkoutPaymentMethod === "gateway" && !isFreeCheckout}
+                        inputMode="tel"
+                        autoComplete="tel-national"
+                        required={false}
                         value={buyerWhatsapp}
                         onChange={(e) => setBuyerWhatsapp(e.target.value)}
-                        placeholder="82 123 4567 (optional for 1-tap join)"
+                        placeholder="82 123 4567 (optional)"
                         className="font-mono-num w-full rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] pl-16 pr-3.5 py-2.5 text-base sm:text-sm font-semibold text-[#0F172A] placeholder-[#475569]/60 focus:border-[#007749] focus:bg-white focus:outline-none"
                       />
                     </div>
@@ -3052,15 +3000,15 @@ export default function EventWallAndCheckoutPage() {
                   </div>
                 )}
 
-                {/* PAID CHECKOUT SECTIONS: DIRECT PAYSHAP (DEFAULT R0 FEE), CASH AT GATE, OR CARD */}
+                {/* PAID CHECKOUT SECTIONS: DIRECT PAYSHAP (DEFAULT R0 FEE) OR CASH AT GATE */}
                 {!isFreeCheckout && (
                   <div className="space-y-3">
-                    {/* 2 or 3-Way Payment Method Selector (PayShap R0 Fee First) */}
+                    {/* 1 or 2-Way Direct Payment Selector (R0 PullThru Fee Forever) */}
                     <div
                       className={`grid ${
                         event?.allow_cash_on_arrival !== false
-                          ? "grid-cols-3"
-                          : "grid-cols-2"
+                          ? "grid-cols-2"
+                          : "grid-cols-1"
                       } gap-1 rounded-2xl bg-slate-100 p-1 text-xs font-bold`}
                     >
                       <button
@@ -3077,7 +3025,7 @@ export default function EventWallAndCheckoutPage() {
                         }`}
                       >
                         <Smartphone className="h-3.5 w-3.5 text-[#007749] shrink-0" />
-                        <span className="truncate">📲 PayShap (R0 Fee)</span>
+                        <span className="truncate">PayShap / EFT</span>
                       </button>
 
                       {event?.allow_cash_on_arrival !== false && (
@@ -3095,95 +3043,12 @@ export default function EventWallAndCheckoutPage() {
                           }`}
                         >
                           <Banknote className="h-3.5 w-3.5 text-[#007749] shrink-0" />
-                          <span className="truncate">💵 Cash at Gate</span>
+                          <span className="truncate">Cash at Gate</span>
                         </button>
                       )}
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          triggerHaptic("light");
-                          setCheckoutPaymentMethod("gateway");
-                          if (checkoutError) setCheckoutError(null);
-                        }}
-                        className={`tap-tactile flex items-center justify-center gap-1.5 rounded-xl py-2 px-2 text-center transition ${
-                          checkoutPaymentMethod === "gateway"
-                            ? "bg-white text-[#0F172A] shadow-xs"
-                            : "text-[#475569] hover:text-[#0F172A]"
-                        }`}
-                      >
-                        <Sparkles className="h-3.5 w-3.5 text-[#007749] shrink-0" />
-                        <span className="truncate">⚡ Card / Apple</span>
-                      </button>
                     </div>
 
-                    {checkoutPaymentMethod === "gateway" ? (
-                      /* Option 1: Gateway - Card / Apple Pay / Capitec Pay */
-                      <div className="rounded-2xl border border-[#007749]/35 bg-emerald-50/50 p-4 space-y-3 text-xs">
-                        <div className="flex items-center justify-between border-b border-[#007749]/20 pb-2">
-                          <span className="font-extrabold uppercase tracking-wider text-[#007749] text-[11px] flex items-center gap-1.5">
-                            <Sparkles className="h-3.5 w-3.5" />
-                            <span>1-Tap Instant Checkout</span>
-                          </span>
-                          <span className="rounded-full bg-[#007749] px-2.5 py-0.5 text-[10px] font-bold text-white">
-                            Instant Spot Lock
-                          </span>
-                        </div>
-
-                        {/* Channel Radio Pills */}
-                        <div className="grid grid-cols-3 gap-1.5">
-                          {[
-                            { id: "apple_pay" as PaymentChannel, label: "Apple Pay", icon: Apple, sub: "iOS / Mac" },
-                            { id: "card" as PaymentChannel, label: "Card", icon: CreditCard, sub: "Visa / Master" },
-                            { id: "capitec_pay" as PaymentChannel, label: "Capitec Pay", icon: Smartphone, sub: "App Push" },
-                          ].map((channel) => {
-                            const IconComponent = channel.icon;
-                            return (
-                              <button
-                                key={channel.id}
-                                type="button"
-                                onClick={() => {
-                                  triggerHaptic("light");
-                                  setPaymentChannel(channel.id);
-                                }}
-                                className={`rounded-xl border p-2 text-center transition ${
-                                  paymentChannel === channel.id
-                                    ? "border-[#007749] bg-white text-[#007749] shadow-xs ring-1 ring-[#007749]"
-                                    : "border-[#E6E2D8] bg-white/70 text-[#475569] hover:bg-white"
-                                }`}
-                              >
-                                <div className="flex items-center justify-center gap-1 text-[11px] font-extrabold">
-                                  <IconComponent className="h-3 w-3" />
-                                  <span>{channel.label}</span>
-                                </div>
-                                <div className="text-[9px] text-[#64748B] mt-0.5">{channel.sub}</div>
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {/* Split breakdown */}
-                        <div className="rounded-xl border border-[#E6E2D8] bg-white p-3 space-y-1.5">
-                          <div className="flex justify-between text-[#475569]">
-                            <span>Direct to Host ({event.host_name}):</span>
-                            <span className="font-mono-num font-bold text-[#0F172A]">{formatZar(split.totalBasePriceZar)}</span>
-                          </div>
-                          <div className="flex justify-between text-[#475569]">
-                            <span>PullThru Instant Clearing Fee:</span>
-                            <span className="font-mono-num text-[#0F172A]">{formatZar(split.platformFeeZar)}</span>
-                          </div>
-                          <div className="border-t border-[#E6E2D8] pt-1.5 flex justify-between font-extrabold text-[#007749]">
-                            <span>Total Authorization:</span>
-                            <span className="font-mono-num text-sm">{formatZar(split.totalChargedZar)}</span>
-                          </div>
-                        </div>
-
-                        <p className="text-[10px] text-[#64748B] flex items-center gap-1">
-                          <ShieldCheck className="h-3.5 w-3.5 text-[#007749] shrink-0" />
-                          <span>No screenshot or POP upload needed. Instant digital pass &amp; gate PIN unlock.</span>
-                        </p>
-                      </div>
-                    ) : checkoutPaymentMethod === "cash_on_arrival" ? (
+                    {checkoutPaymentMethod === "cash_on_arrival" ? (
                       /* Option 3: Cash on Arrival */
                       <div className="rounded-2xl border border-emerald-400/50 bg-emerald-50/40 p-4 space-y-3 text-xs">
                         <div className="flex items-center justify-between border-b border-emerald-500/20 pb-2">
@@ -3234,106 +3099,132 @@ export default function EventWallAndCheckoutPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-xl border border-[#E6E2D8] p-3">
-                        <div className="space-y-1">
-                          <p className="font-bold text-[#0F172A]">
-                            Host: {event.host_name} • {hostBankDisplay}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#475569] font-mono-num">
-                            {event.host_phone && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const cleanShapPhone = event.host_phone
-                                    .replace(/\D/g, "")
-                                    .replace(/^27(\d{9})$/, "0$1");
-                                  if (typeof navigator !== "undefined" && navigator.clipboard) {
-                                    navigator.clipboard.writeText(cleanShapPhone || event.host_phone);
-                                    setCopiedShapId(true);
-                                    setTimeout(() => setCopiedShapId(false), 2000);
-                                  }
-                                }}
-                                className="inline-flex items-center gap-1 rounded-md border border-[#007749]/30 bg-emerald-50/70 px-2 py-0.5 text-[11px] font-bold text-[#007749] hover:bg-emerald-100"
-                                title="Tap to copy Host PayShap 10-Digit Cellphone ID"
-                              >
-                                <span>
-                                  PayShap ID:{" "}
-                                  {event.host_phone
-                                    .replace(/\D/g, "")
-                                    .replace(/^27(\d{9})$/, "0$1") || event.host_phone}
-                                </span>
-                                <Copy className="h-3 w-3" />
-                                {copiedShapId && <span className="text-[10px] underline">Copied!</span>}
-                              </button>
-                            )}
-                            {event.host_account_number && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (typeof navigator !== "undefined" && navigator.clipboard) {
-                                    navigator.clipboard.writeText(String(event.host_account_number));
-                                    setCopiedAccNum(true);
-                                    setTimeout(() => setCopiedAccNum(false), 2000);
-                                  }
-                                }}
-                                className="inline-flex items-center gap-1 rounded-md border border-[#E6E2D8] bg-[#FAF8F5] px-2 py-0.5 text-[11px] font-bold text-[#0F172A] hover:bg-slate-100"
-                                title="Tap to copy Host Bank Account Number"
-                              >
-                                <span>Acc: {event.host_account_number}</span>
-                                <Copy className="h-3 w-3" />
-                                {copiedAccNum && <span className="text-[10px] text-[#007749] underline">Copied!</span>}
-                              </button>
-                            )}
-                          </div>
-                          <p className="text-[11px] text-[#475569] font-mono-num">
-                            Ref: <strong className="text-[#007749]">PT-{(buyerName || "GUEST").replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 10) || "GUEST"}</strong> • Amount: <strong className="text-[#0F172A]">{formatZar(split.totalBasePriceZar)}</strong>
-                          </p>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {Boolean(event.capitec_payme_url) && (
-                            <a
-                              href={event.capitec_payme_url!}
-                              target="_blank"
-                              rel="noopener noreferrer"
+                        {!showPaymentDetails ? (
+                          <div className="w-full flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs text-[#475569]">
+                              Host <strong className="text-[#0F172A]">{event.host_name}</strong> • {hostBankDisplay}
+                            </p>
+                            <button
+                              type="button"
                               onClick={() => {
                                 triggerHaptic("light");
-                                setPopRailBadge("capitec_payme");
+                                setShowPaymentDetails(true);
                               }}
-                              className="tap-tactile inline-flex items-center gap-1.5 rounded-xl bg-[#007749] px-3 py-2 text-xs font-extrabold text-white shadow-2xs hover:bg-[#005F3A]"
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-[#007749] bg-[#007749]/10 px-3 py-1.5 text-xs font-extrabold text-[#007749] hover:bg-[#007749] hover:text-white transition cursor-pointer"
                             >
-                              <Smartphone className="h-3.5 w-3.5" />
-                              <span>1-Tap Capitec PayMe ↗</span>
-                            </a>
-                          )}
+                              <Lock className="h-3.5 w-3.5" />
+                              <span>Tap to Reveal Payment Details</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="space-y-1">
+                              <p className="font-bold text-[#0F172A]">
+                                Host: {event.host_name} • {hostBankDisplay}
+                              </p>
+                              <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#475569] font-mono-num">
+                                {event.host_phone && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const cleanShapPhone = event.host_phone
+                                        .replace(/\D/g, "")
+                                        .replace(/^27(\d{9})$/, "0$1");
+                                      if (typeof navigator !== "undefined" && navigator.clipboard) {
+                                        navigator.clipboard.writeText(cleanShapPhone || event.host_phone);
+                                        setCopiedShapId(true);
+                                        setTimeout(() => setCopiedShapId(false), 2000);
+                                      }
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-md border border-[#007749]/30 bg-emerald-50/70 px-2 py-0.5 text-[11px] font-bold text-[#007749] hover:bg-emerald-100"
+                                    title="Tap to copy Host PayShap 10-Digit Cellphone ID"
+                                  >
+                                    <span>
+                                      PayShap ID:{" "}
+                                      {event.host_phone
+                                        .replace(/\D/g, "")
+                                        .replace(/^27(\d{9})$/, "0$1") || event.host_phone}
+                                    </span>
+                                    <Copy className="h-3 w-3" />
+                                    {copiedShapId && <span className="text-[10px] underline">Copied!</span>}
+                                  </button>
+                                )}
+                                {event.host_account_number && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (typeof navigator !== "undefined" && navigator.clipboard) {
+                                        navigator.clipboard.writeText(String(event.host_account_number));
+                                        setCopiedAccNum(true);
+                                        setTimeout(() => setCopiedAccNum(false), 2000);
+                                      }
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-md border border-[#E6E2D8] bg-[#FAF8F5] px-2 py-0.5 text-[11px] font-bold text-[#0F172A] hover:bg-slate-100"
+                                    title="Tap to copy Host Bank Account Number"
+                                  >
+                                    <span>Acc: {event.host_account_number}</span>
+                                    <Copy className="h-3 w-3" />
+                                    {copiedAccNum && <span className="text-[10px] text-[#007749] underline">Copied!</span>}
+                                  </button>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-[#475569] font-mono-num">
+                                Ref: <strong className="text-[#007749]">PT-{(buyerName || "GUEST").replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 10) || "GUEST"}</strong> • Amount: <strong className="text-[#0F172A]">{formatZar(split.totalBasePriceZar)}</strong>
+                              </p>
+                            </div>
 
-                          <button
-                            type="button"
-                            onClick={() => {
-                              triggerHaptic("light");
-                              const refCode = `PT-${(buyerName || "GUEST").replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 10) || "GUEST"}`;
-                              const copyStr = `${event.host_name} | ${hostBankDisplay}${event.host_phone ? ` | PayShap ID: ${event.host_phone}` : ""}${event.host_account_number ? ` | Acc: ${event.host_account_number}` : ""} | Amount: R${split.totalBasePriceZar} | Ref: ${refCode}`;
-                              if (typeof navigator !== "undefined" && navigator.clipboard) {
-                                navigator.clipboard.writeText(copyStr);
-                                setCopiedPayShapDetails(true);
-                                setTimeout(() => setCopiedPayShapDetails(false), 2500);
-                              }
-                            }}
-                            className="tap-tactile inline-flex items-center gap-1.5 rounded-xl border border-[#0F172A] bg-white px-3 py-2 text-xs font-bold text-[#0F172A] hover:bg-slate-50"
-                          >
-                            {copiedPayShapDetails ? (
-                              <>
-                                <Check className="h-3.5 w-3.5 text-[#007749]" />
-                                <span className="text-[#007749]">Copied PayShap &amp; Ref!</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="h-3.5 w-3.5" />
-                                <span>Copy PayShap / Bank &amp; Ref</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {Boolean(event.capitec_payme_url) && (
+                                <a
+                                  href={event.capitec_payme_url!}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={() => {
+                                    triggerHaptic("light");
+                                    setPopRailBadge("capitec_payme");
+                                  }}
+                                  className="tap-tactile inline-flex items-center gap-1.5 rounded-xl bg-[#007749] px-3 py-2 text-xs font-extrabold text-white shadow-2xs hover:bg-[#005F3A]"
+                                >
+                                  <Smartphone className="h-3.5 w-3.5" />
+                                  <span>1-Tap Capitec PayMe ↗</span>
+                                </a>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  triggerHaptic("light");
+                                  const refCode = `PT-${(buyerName || "GUEST").replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 10) || "GUEST"}`;
+                                  const copyStr = `${event.host_name} | ${hostBankDisplay}${event.host_phone ? ` | PayShap ID: ${event.host_phone}` : ""}${event.host_account_number ? ` | Acc: ${event.host_account_number}` : ""} | Amount: R${split.totalBasePriceZar} | Ref: ${refCode}`;
+                                  if (typeof navigator !== "undefined" && navigator.clipboard) {
+                                    navigator.clipboard.writeText(copyStr);
+                                    setCopiedPayShapDetails(true);
+                                    setTimeout(() => setCopiedPayShapDetails(false), 2500);
+                                  }
+                                }}
+                                className="tap-tactile inline-flex items-center gap-1.5 rounded-xl border border-[#0F172A] bg-white px-3 py-2 text-xs font-bold text-[#0F172A] hover:bg-slate-50"
+                              >
+                                {copiedPayShapDetails ? (
+                                  <>
+                                    <Check className="h-3.5 w-3.5 text-[#007749]" />
+                                    <span className="text-[#007749]">Copied PayShap &amp; Ref!</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="h-3.5 w-3.5" />
+                                    <span>Copy PayShap / Bank &amp; Ref</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          </>
+                        )}
                       </div>
+
+                      <p className="text-[11px] leading-snug text-[#475569]">
+                        Zero-Middleman Guarantee: PullThru never holds your money. You pay{" "}
+                        <strong className="text-[#0F172A]">{event.host_name}</strong> directly via your own banking app (PayShap / Capitec PayMe).
+                      </p>
                     </div>
 
                     {/* Step B: Optional Collapsible POP Verifier (Screenshot / PDF / Bank SMS) */}
@@ -3520,10 +3411,34 @@ export default function EventWallAndCheckoutPage() {
                   </div>
                 )}
 
+                {/* Inline POPIA s11/s18 Consent Checkbox */}
+                <label className="flex items-start gap-2 rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] px-3 py-2 text-[11px] text-[#475569] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={rsvpConsentAccepted}
+                    onChange={(e) => setRsvpConsentAccepted(e.target.checked)}
+                    required
+                    className="mt-0.5 h-4 w-4 rounded accent-[#007749] shrink-0"
+                  />
+                  <span>
+                    I consent under POPIA s11/s18 to PullThru processing my RSVP for this event (see{" "}
+                    <Link href="/privacy" className="font-semibold text-[#007749] underline">
+                      Privacy
+                    </Link>{" "}
+                    &amp;{" "}
+                    <Link href="/terms" className="font-semibold text-[#007749] underline">
+                      Terms
+                    </Link>
+                    ). Direct peer-to-peer payment to host (zero custody).
+                  </span>
+                </label>
+
+                <TurnstileWidget action="rsvp_submit" onToken={setRsvpTurnstileToken} />
+
                 {/* Primary Submit CTA (10% SA Accent #007749 with diffuse shadow & tactile press) */}
                 <button
                   type="submit"
-                  disabled={isSoldOut || submittingRsvp || Boolean(event.is_cancelled) || Boolean(event.payout_frozen)}
+                  disabled={!rsvpConsentAccepted || isSoldOut || submittingRsvp || Boolean(event.is_cancelled) || Boolean(event.payout_frozen)}
                   onClick={() => triggerHaptic("medium")}
                   className="tap-tactile flex w-full items-center justify-center gap-2 rounded-2xl bg-[#007749] px-6 py-4 text-base font-bold text-white shadow-lg shadow-emerald-950/15 transition hover:bg-[#005F3A] active:scale-[0.98] disabled:opacity-50"
                 >
@@ -3532,7 +3447,7 @@ export default function EventWallAndCheckoutPage() {
                     {event.is_cancelled
                       ? "Event Cancelled by Host"
                       : event.payout_frozen
-                      ? "Paused — Under Buyer Protection Review"
+                      ? "Paused — Under Direct Pay Review"
                       : isSoldOut
                       ? "Sold Out — All Spots Locked"
                       : submittingRsvp
@@ -3541,19 +3456,23 @@ export default function EventWallAndCheckoutPage() {
                       ? `⚡ I'm In — Lock My Free Spot (${spotsCount})`
                       : checkoutPaymentMethod === "cash_on_arrival"
                       ? `💵 I'm In — Paying ${formatZar(split.totalBasePriceZar)} Cash at Gate`
-                      : checkoutPaymentMethod === "gateway"
-                      ? `Pay ${formatZar(split.totalChargedZar)} via ${
-                          paymentChannel === "apple_pay"
-                            ? "Apple Pay"
-                            : paymentChannel === "card"
-                            ? "Card"
-                            : "Capitec Pay"
-                        }`
                       : !popHash && !popSmsText.trim()
-                      ? `⚡ I'm In — Copy PayShap # & Lock Spot (${formatZar(split.totalBasePriceZar)})`
+                      ? `⚡ I'm In — Request Spot (${formatZar(split.totalBasePriceZar)})`
                       : `Lock In My Spot • ${formatZar(split.totalBasePriceZar)} (POP Attached ✅)`}
                   </span>
                 </button>
+
+                <p className="text-[11px] leading-relaxed text-[#64748B] text-center">
+                  By locking a spot you agree to the{" "}
+                  <Link href="/terms" className="font-semibold text-[#007749] underline">
+                    Terms
+                  </Link>{" "}
+                  and{" "}
+                  <Link href="/privacy" className="font-semibold text-[#007749] underline">
+                    POPIA Privacy Policy
+                  </Link>
+                  . Guests settle hosts directly (zero custody).
+                </p>
 
                 {/* "Broke Mid-Month? Remind Me on Payday (25th)" Button & Pre-Auth Drawer */}
                 {!isFreeCheckout && event.allow_payday_promise !== false && (
@@ -3586,20 +3505,37 @@ export default function EventWallAndCheckoutPage() {
                           </button>
                         </div>
 
-                        <div className="rounded-xl border border-[#007749]/30 bg-white p-3 text-left text-xs">
-                          <p className="font-bold text-[#0F172A]">
-                            🗓️ Payday 25th Standby Pledge (Free)
-                          </p>
-                          <p className="mt-1 text-[11px] text-[#475569] leading-relaxed">
-                            Puts your name on the wall as a <strong>Payday 25th Pledge (Standby)</strong> and prepares a 1-tap WhatsApp note for {event.host_name}. Standby pledges do not block paying guests if the event sells out before the 25th.
-                          </p>
+                        <div className="rounded-xl border border-[#007749]/30 bg-white p-3 text-left text-xs space-y-2.5">
+                          <div>
+                            <p className="font-bold text-[#0F172A]">
+                              🗓️ Payday 25th Standby Pledge (Free)
+                            </p>
+                            <p className="mt-1 text-[11px] text-[#475569] leading-relaxed">
+                              Puts your name on the wall as a <strong>Payday 25th Pledge (Standby)</strong> and prepares a 1-tap WhatsApp note for {event.host_name}. Standby pledges do not block paying guests if the event sells out before the 25th.
+                            </p>
+                          </div>
+                          <label className="flex items-start gap-2 text-[11px] text-[#0F172A] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={paydayReminderOptIn}
+                              onChange={(e) => setPaydayReminderOptIn(e.target.checked)}
+                              className="mt-0.5 h-4 w-4 accent-[#007749] shrink-0"
+                            />
+                            <span>
+                              I consent to receive a WhatsApp Payday reminder (POPIA s69). See{" "}
+                              <Link href="/privacy" className="underline text-[#007749]">
+                                Privacy Policy
+                              </Link>
+                              .
+                            </span>
+                          </label>
                         </div>
 
                         <button
                           type="button"
                           onClick={handlePaydayPromise}
-                          disabled={submittingRsvp}
-                          className="w-full rounded-xl bg-[#0F172A] py-2.5 text-xs font-bold text-white transition hover:bg-black"
+                          disabled={submittingRsvp || !paydayReminderOptIn}
+                          className="w-full rounded-xl bg-[#0F172A] py-2.5 text-xs font-bold text-white transition hover:bg-black disabled:opacity-45"
                         >
                           Record My Payday 25th Pledge
                         </button>
@@ -3690,18 +3626,20 @@ export default function EventWallAndCheckoutPage() {
       <div className="border-b border-[#E6E2D8]/80 glass-header sticky top-14 z-30">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2 sm:px-8">
           <div className="flex items-center gap-2 text-xs truncate">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#007749]/20 bg-[#007749]/10 px-2.5 py-1 font-semibold text-[#007749] shrink-0">
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#007749]/20 bg-[#007749]/10 px-2.5 py-1 font-semibold text-[#007749] shrink-0">
               <ShieldCheck className="h-3.5 w-3.5 text-[#007749]" />
-              <span className="hidden xs:inline">Verified SA Host</span>
+              <span>Verified SA Host</span>
             </span>
             <span className="text-[#475569] truncate font-medium text-[11px] sm:text-xs">
               {event.mode === "free" ? (
                 <>
-                  Hosted by <strong className="text-[#0F172A]">{event.host_name}</strong> • <span className="text-[#007749] font-bold">100% Free RSVP Roll-Call</span>
+                  <span className="hidden sm:inline">Hosted by </span>
+                  <strong className="text-[#0F172A]">{event.host_name}</strong> • <span className="text-[#007749] font-bold">Free RSVP</span>
                 </>
               ) : (
                 <>
-                  Direct payment to <strong className="text-[#0F172A]">{event.host_name}</strong> • <span className="text-[#007749] font-bold">{hostBankDisplay}</span>
+                  <span className="hidden sm:inline">Direct payment to </span>
+                  <strong className="text-[#0F172A]">{event.host_name}</strong> • <span className="text-[#007749] font-bold">{hostBankDisplay}</span>
                 </>
               )}
             </span>
@@ -3749,27 +3687,28 @@ export default function EventWallAndCheckoutPage() {
               className="tap-tactile inline-flex items-center gap-1 rounded-full border border-[#007749]/30 bg-white px-2.5 py-1 text-[11px] font-bold text-[#007749] hover:bg-emerald-50"
             >
               <ShieldCheck className="h-3.5 w-3.5 text-[#007749]" />
-              <span className="hidden sm:inline">Buyer Protection &amp; Pass Lookup</span>
-              <span className="sm:hidden">🛡️ Help / Pass</span>
+              <span className="hidden sm:inline">How Direct Pay Works &amp; Pass Lookup</span>
+              <span className="sm:hidden">Pass &amp; Help</span>
             </button>
 
             <button
               type="button"
               onClick={handleToggleHostModeWithGuard}
-              className={`tap-tactile inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold shrink-0 ${
+              className={`tap-tactile inline-flex items-center gap-1.5 rounded-full border px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-bold shrink-0 ${
                 hostMode
                   ? "border-[#FFB81C] bg-[#FFB81C] text-[#0F172A] shadow-sm"
                   : "border-[#E6E2D8] bg-white text-[#475569] hover:text-[#0F172A] hover:border-slate-300"
               }`}
             >
               <Crown className={`h-3.5 w-3.5 ${hostMode ? "text-[#0F172A]" : "text-[#007749]"}`} />
-              <span>{hostMode ? "👑 Host View" : "Host View"}</span>
+              <span className="sm:hidden">{hostMode ? "Host On" : "Host"}</span>
+              <span className="hidden sm:inline">{hostMode ? "Host View" : "Host View"}</span>
             </button>
           </div>
         </div>
       </div>
 
-      <main className="mx-auto max-w-7xl px-3.5 pt-4 sm:px-8 sm:pt-5">
+      <main className="mx-auto max-w-7xl px-3.5 pt-4 pb-28 sm:px-8 sm:pt-5">
         {isOfflineWallCached && (
           <div className="mb-4 flex items-center justify-between gap-2 rounded-2xl border border-amber-400 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-950">
             <span>
@@ -3879,7 +3818,7 @@ export default function EventWallAndCheckoutPage() {
                   type="button"
                   onClick={() => {
                     const origin = typeof window !== "undefined" ? window.location.origin : "https://pullthru.co.za";
-                    const adminLink = `${origin}/e/${event.slug}?hostToken=${encodeURIComponent(getHostToken())}`;
+                    const adminLink = `${origin}/e/${event.slug}#host=${encodeURIComponent(getHostToken())}`;
                     if (typeof navigator !== "undefined" && navigator.clipboard) {
                       navigator.clipboard.writeText(adminLink);
                       setCopiedHostAdminLink(true);
@@ -3914,22 +3853,34 @@ export default function EventWallAndCheckoutPage() {
                 )}
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  const playUrl = "https://play.google.com/store/apps/details?id=com.pullthru.za";
-                  if (typeof navigator !== "undefined" && /android/i.test(navigator.userAgent || "")) {
-                    window.location.href = "market://details?id=com.pullthru.za";
-                    setTimeout(() => window.open(playUrl, "_blank", "noopener,noreferrer"), 450);
-                  } else {
-                    window.open(playUrl, "_blank", "noopener,noreferrer");
-                  }
-                }}
-                className="tap-tactile inline-flex items-center gap-1.5 rounded-full border border-[#E6E2D8] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] shadow-xs hover:border-[#FFB81C] hover:bg-amber-50/40 transition"
-                title="Rate PullThru on Google Play"
-              >
-                <span>⭐ Rate PullThru</span>
-              </button>
+              {!event.is_pro_boosted && !isPlayApp && (
+                <button
+                  type="button"
+                  onClick={() => setShowProBoostModal(true)}
+                  className="tap-tactile inline-flex items-center gap-1.5 rounded-full border border-[#007749]/40 bg-emerald-50 px-3 py-1.5 text-xs font-extrabold text-[#007749] shadow-xs hover:bg-emerald-100 transition"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>⚡ Pro Pass (R29) • 31+ Spots / CSV</span>
+                </button>
+              )}
+
+              {IS_PLAY_STORE_LIVE && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof navigator !== "undefined" && /android/i.test(navigator.userAgent || "")) {
+                      window.location.href = "market://details?id=com.pullthru.za";
+                      setTimeout(() => window.open(PLAY_STORE_URL, "_blank", "noopener,noreferrer"), 450);
+                    } else {
+                      window.open(PLAY_STORE_URL, "_blank", "noopener,noreferrer");
+                    }
+                  }}
+                  className="tap-tactile inline-flex items-center gap-1.5 rounded-full border border-[#E6E2D8] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] shadow-xs hover:border-[#FFB81C] hover:bg-amber-50/40 transition"
+                  title="Rate PullThru on Google Play"
+                >
+                  <span>⭐ Rate PullThru</span>
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -4151,7 +4102,11 @@ export default function EventWallAndCheckoutPage() {
         {event.previous_event_date && event.previous_event_date !== event.event_date && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950">
             <span>
-              🌧️ <strong>DATE UPDATED:</strong> Moved from <span className="line-through opacity-75">{event.previous_event_date}</span> to <strong>{event.event_date}</strong>. All locked spots remain valid!
+              🌧️ <strong>DATE UPDATED:</strong> Moved from{" "}
+              <span className="line-through opacity-75">
+                {formatSaEventDate(event.previous_event_date)}
+              </span>{" "}
+              to <strong>{formatSaEventDate(event.event_date)}</strong>. All locked spots remain valid!
             </span>
             <button
               type="button"
@@ -4163,6 +4118,24 @@ export default function EventWallAndCheckoutPage() {
             >
               Can&apos;t make new date? Swap or Refund →
             </button>
+          </div>
+        )}
+
+        {/* Public Bank / Payment Details Updated Audit Badge */}
+        {event.bank_details_updated_at && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300/80 bg-amber-50/90 px-4 py-2 text-xs text-amber-950">
+            <span>
+              🔒 <strong>Payment details updated on</strong>{" "}
+              {new Date(event.bank_details_updated_at).toLocaleString("en-ZA", {
+                timeZone: "Africa/Johannesburg",
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+              })}{" "}
+              SAST
+            </span>
           </div>
         )}
 
@@ -4188,11 +4161,7 @@ export default function EventWallAndCheckoutPage() {
             <Link
               href={`/e/${event.slug}/success?ref=${encodeURIComponent(
                 myUnlockedRef || `FREE_RSVP_${myUnlockedRsvp.id}`
-              )}&rsvpId=${encodeURIComponent(myUnlockedRsvp.id)}${
-                myUnlockedRsvp.swap_token
-                  ? `&swapToken=${encodeURIComponent(myUnlockedRsvp.swap_token)}`
-                  : ""
-              }`}
+              )}&rsvpId=${encodeURIComponent(myUnlockedRsvp.id)}`}
               className="inline-flex items-center gap-1.5 rounded-full bg-[#007749] px-4 py-1.5 text-xs font-extrabold text-white shadow-xs hover:bg-[#005F3A]"
             >
               <span>Open My Pass &amp; Spot-Swap →</span>
@@ -4634,7 +4603,7 @@ export default function EventWallAndCheckoutPage() {
                       return "💸 Base Refunded";
                     }
                     if (rsvp.refund_status === "disputed") {
-                      return "🚨 Dispute (Escrow Hold)";
+                      return "🚨 Dispute (Freeze Active)";
                     }
                     if (isPaydayPromise) {
                       return rsvp.payday_preauthorized
@@ -5110,7 +5079,7 @@ export default function EventWallAndCheckoutPage() {
 
           {/* RIGHT COLUMN: THE 5-SECOND CHECKOUT CARD */}
           <div className="lg:col-span-5" ref={checkoutSectionRef}>
-            <div className="sticky top-20 rounded-3xl border border-[#E6E2D8] bg-white p-5 sm:p-6 shadow-lg shadow-black/[0.03]">
+            <div className="sticky top-20 max-h-[calc(100vh-7rem)] overflow-y-auto rounded-3xl border border-[#E6E2D8] bg-white p-5 sm:p-6 shadow-lg shadow-black/[0.03]">
               {renderCheckoutCardContent()}
             </div>
           </div>
@@ -5142,7 +5111,7 @@ export default function EventWallAndCheckoutPage() {
       </BottomSheetDrawer>
 
       {/* 6. UNIFIED MOBILE GUEST & HOST BOTTOM BAR (MOBILE THUMB ZONE FIRST) */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E6E2D8] bg-white/95 backdrop-blur-xl px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-8 shadow-[0_-4px_25px_rgba(0,0,0,0.08)] print:hidden">
+      <div className="fixed bottom-0 left-0 right-0 z-40 overflow-x-hidden border-t border-[#E6E2D8] bg-white/95 backdrop-blur-xl px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-8 shadow-[0_-4px_25px_rgba(0,0,0,0.08)] print:hidden">
         {hostMode && hostActionError && !showCashModal && !showPostponeModal && (
           <div className="mx-auto mb-2 flex max-w-7xl items-center justify-between rounded-xl border border-rose-500/30 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700">
             <span>⚠️ {hostActionError}</span>
@@ -5388,133 +5357,6 @@ export default function EventWallAndCheckoutPage() {
         </div>
       </div>
 
-      {/* INTERACTIVE 2-STEP CAPITEC PAY / YOCO SA BIOMETRIC APPROVAL MODAL */}
-      {showApprovalOverlay && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Yoco SA Verified Split Payment Authorization"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/60 p-4 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-md overflow-hidden rounded-3xl border border-[#E6E2D8] bg-white p-6 sm:p-7 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#E6E2D8] pb-3.5">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-[#007749]" />
-                <span className="text-xs font-bold uppercase tracking-wider text-[#007749]">
-                  Yoco SA • Verified Instant Lock
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowApprovalOverlay(false)}
-                className="rounded-lg p-1 text-[#475569] hover:text-[#0F172A]"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="mt-5 text-center">
-              <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl border border-[#007749]/25 bg-[#007749]/10 text-[#007749]">
-                <Fingerprint className="h-9 w-9 animate-pulse" />
-              </div>
-              <h3 className="font-display text-xl font-extrabold text-[#0F172A]">
-                {paymentChannel === "capitec_pay"
-                  ? "Capitec Pay App Push Sent"
-                  : paymentChannel === "apple_pay"
-                  ? "Apple Pay Biometric Prompt"
-                  : paymentChannel === "eft"
-                  ? "Yoco Instant EFT Authorization"
-                  : "3D-Secure Card Authorization"}
-              </h3>
-              <p className="mt-1 text-xs text-[#475569]">
-                Approving lock-in for{" "}
-                <strong className="text-[#0F172A]">{buyerName}</strong> on{" "}
-                <strong className="text-[#007749]">{event.title}</strong>
-              </p>
-            </div>
-
-            {/* Modal Quick Channel Switcher */}
-            <div className="mt-4 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-bold">
-              {[
-                { id: "apple_pay" as PaymentChannel, label: "🍏 Apple Pay" },
-                { id: "card" as PaymentChannel, label: "💳 Card" },
-                { id: "capitec_pay" as PaymentChannel, label: "⚡ Capitec Pay" },
-              ].map((channel) => (
-                <button
-                  key={channel.id}
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic("light");
-                    setPaymentChannel(channel.id);
-                  }}
-                  className={`rounded-lg py-1.5 transition ${
-                    paymentChannel === channel.id
-                      ? "bg-white text-[#007749] shadow-xs font-black"
-                      : "text-[#475569] hover:text-[#0F172A]"
-                  }`}
-                >
-                  {channel.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="mt-5 rounded-2xl border border-[#E6E2D8] bg-[#FAF8F5] p-4 text-xs space-y-2">
-              <div className="flex justify-between text-[#475569]">
-                <span>Direct to Host ({event.host_name}):</span>
-                <span className="font-mono-num font-bold text-[#0F172A]">
-                  {formatZar(split.totalBasePriceZar)}
-                </span>
-              </div>
-              <div className="flex justify-between text-[#475569]">
-                <span>Gateway Rail:</span>
-                <span className="font-mono-num font-semibold text-[#007749]">
-                  Yoco SA Instant Checkout
-                </span>
-              </div>
-              <div className="flex justify-between text-[#475569]">
-                <span>PullThru Instant Clearing Fee:</span>
-                <span className="font-mono-num font-semibold text-[#0F172A]">
-                  {formatZar(split.platformFeeZar)}
-                </span>
-              </div>
-              <div className="border-t border-[#E6E2D8] pt-2 flex justify-between text-sm font-extrabold text-[#007749]">
-                <span>Total Authorization:</span>
-                <span className="font-mono-num">
-                  {formatZar(split.totalChargedZar)}
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-6 space-y-2.5">
-              <button
-                type="button"
-                disabled={approvalStep === "processing"}
-                onClick={handleConfirmBiometricPayment}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#007749] px-5 py-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#005F3A] disabled:opacity-60"
-              >
-                <Fingerprint className="h-5 w-5" />
-                <span>
-                  {approvalStep === "processing"
-                    ? "Verifying Split & Unlocking Receipt..."
-                    : paymentChannel === "apple_pay"
-                    ? `Pay ${formatZar(split.totalChargedZar)} with Apple Pay`
-                    : paymentChannel === "card"
-                    ? `Pay ${formatZar(split.totalChargedZar)} with Card`
-                    : `Approve Capitec Pay (${formatZar(split.totalChargedZar)})`}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowApprovalOverlay(false)}
-                className="w-full rounded-full py-2 text-xs font-bold text-[#475569] hover:text-[#0F172A]"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* HOST MODAL 1: + LOG CASH / DIRECT EFT GUEST */}
       {showCashModal && (
         <div
@@ -5706,7 +5548,7 @@ export default function EventWallAndCheckoutPage() {
                   required
                   value={newEventDateInput}
                   onChange={(e) => setNewEventDateInput(e.target.value)}
-                  placeholder="e.g. Next Saturday, 7 Nov • 15:00 SAST"
+                  placeholder="e.g. Next Sat • 15:00 SAST"
                   className="w-full rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] px-3.5 py-2 text-base sm:text-sm text-[#0F172A] focus:border-[#007749] focus:bg-white focus:outline-none"
                 />
               </div>
@@ -6001,12 +5843,12 @@ export default function EventWallAndCheckoutPage() {
         </div>
       )}
 
-      {/* GUEST MODAL: 🛡️ BUYER PROTECTION, FIND MY PASS & REFUND / REPORT CENTER */}
+      {/* GUEST MODAL: 🛡️ HOW DIRECT PAY WORKS, FIND MY PASS & REFUND / REPORT CENTER */}
       {showProtectionModal && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="PullThru Buyer Protection, Pass Lookup and Refunds"
+          aria-label="PullThru How Direct Pay Works, Pass Lookup and Refunds"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/60 p-4 backdrop-blur-sm"
         >
           <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl border border-[#E6E2D8] bg-white p-6 shadow-2xl">
@@ -6014,7 +5856,7 @@ export default function EventWallAndCheckoutPage() {
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-5 w-5 text-[#007749]" />
                 <h3 className="font-display text-base font-extrabold text-[#0F172A]">
-                  PullThru Buyer Protection &amp; Self-Service
+                  How Direct Pay Works &amp; Self-Service
                 </h3>
               </div>
               <button
@@ -6062,16 +5904,16 @@ export default function EventWallAndCheckoutPage() {
                     </p>
                     <p className="text-[#0F172A]">
                       Spot Holder: <strong>{myUnlockedRsvp.guest_name}</strong>
-                      {myUnlockedRsvp.gate_pin ? ` • Gate PIN: #${myUnlockedRsvp.gate_pin}` : ""}
+                      {(myUnlockedRsvp.status === "locked_paid" ||
+                        Boolean(myUnlockedRsvp.checked_in)) &&
+                      myUnlockedRsvp.gate_pin
+                        ? ` • Gate PIN: #${myUnlockedRsvp.gate_pin}`
+                        : " • ⏳ Pending Host Approval"}
                     </p>
                     <Link
                       href={`/e/${event.slug}/success?ref=${encodeURIComponent(
                         myUnlockedRef || `PASS_${myUnlockedRsvp.id}`
-                      )}&rsvpId=${encodeURIComponent(myUnlockedRsvp.id)}${
-                        myUnlockedRsvp.swap_token
-                          ? `&swapToken=${encodeURIComponent(myUnlockedRsvp.swap_token)}`
-                          : ""
-                      }`}
+                      )}&rsvpId=${encodeURIComponent(myUnlockedRsvp.id)}`}
                       className="inline-flex w-full items-center justify-center rounded-xl bg-[#007749] py-2.5 text-xs font-extrabold text-white hover:bg-[#005F3A] transition"
                     >
                       Open My Boarding Pass &amp; Gate Code →
@@ -6130,16 +5972,16 @@ export default function EventWallAndCheckoutPage() {
                       </p>
                       <p className="text-[#0F172A]">
                         Spot Holder: <strong>{recoverResult.rsvp.guest_name}</strong>
-                        {recoverResult.rsvp.gate_pin ? ` • Gate PIN: #${recoverResult.rsvp.gate_pin}` : ""}
+                        {(recoverResult.rsvp.status === "locked_paid" ||
+                          Boolean(recoverResult.rsvp.checked_in)) &&
+                        recoverResult.rsvp.gate_pin
+                          ? ` • Gate PIN: #${recoverResult.rsvp.gate_pin}`
+                          : ""}
                       </p>
                       <Link
                         href={`/e/${event.slug}/success?ref=${encodeURIComponent(
                           recoverResult.ref || ""
-                        )}&rsvpId=${encodeURIComponent(recoverResult.rsvp.id)}${
-                          recoverResult.rsvp.swap_token
-                            ? `&swapToken=${encodeURIComponent(recoverResult.rsvp.swap_token)}`
-                            : ""
-                        }`}
+                        )}&rsvpId=${encodeURIComponent(recoverResult.rsvp.id)}`}
                         className="inline-flex w-full items-center justify-center rounded-xl bg-[#007749] py-2.5 text-xs font-extrabold text-white"
                       >
                         Open My Boarding Pass &amp; Gate Code →
@@ -6314,7 +6156,7 @@ export default function EventWallAndCheckoutPage() {
                     href="/help"
                     className="text-[11px] font-bold text-[#007749] underline"
                   >
-                    Read Full Buyer Protection, Refund SLA &amp; How-To Guide →
+                    Read Full Direct Pay, Refund SLA &amp; How-To Guide →
                   </Link>
                 </div>
               </div>
@@ -6323,12 +6165,12 @@ export default function EventWallAndCheckoutPage() {
         </div>
       )}
 
-      {/* HOST MODAL 4: ⚡ SETTLE R29 PRO EVENT BOOST / R79 ORGANISER CLUB PASS */}
-      {showProBoostModal && (
+      {/* HOST MODAL 4: ⚡ SETTLE R29 PRO EVENT PASS / R79 ORGANISER CLUB PASS */}
+      {!isPlayApp && showProBoostModal && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Unlock R29 Pro Event Boost, Club Pass, or Tournament Pass"
+          aria-label="Unlock R29 Pro Event Pass or R79/mo Club Pass"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/60 p-4 backdrop-blur-sm"
         >
           <div className="w-full max-w-md rounded-3xl border border-[#E6E2D8] bg-white p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
@@ -6347,25 +6189,27 @@ export default function EventWallAndCheckoutPage() {
               </button>
             </div>
 
-            {/* 3-Tier Psychological Options */}
+            {/* 2 Pure SaaS Tiers: R29 Once-Off vs R79/mo Club Pass */}
             <div className="mt-3.5 space-y-2">
-              <div className="grid grid-cols-3 gap-1.5 text-left">
+              <div className="grid grid-cols-2 gap-2 text-left">
                 {/* Tier 1: R29 Once-Off */}
                 <button
                   type="button"
                   onClick={() => setProBoostTier("r29")}
-                  className={`rounded-2xl border p-2.5 transition flex flex-col justify-between ${
+                  className={`rounded-2xl border p-3 transition flex flex-col justify-between ${
                     proBoostTier === "r29"
                       ? "border-[#007749] bg-emerald-50/70 ring-1 ring-[#007749]"
                       : "border-[#E6E2D8] bg-[#FAF8F5] hover:bg-slate-50"
                   }`}
                 >
                   <div>
-                    <div className="font-mono-num font-black text-xs sm:text-sm text-[#0F172A]">R29</div>
-                    <div className="text-[10px] font-bold text-[#007749] leading-tight mt-0.5">Pro Boost</div>
+                    <div className="font-mono-num font-black text-sm text-[#0F172A]">R29</div>
+                    <div className="text-[11px] font-bold text-[#007749] leading-tight mt-0.5">
+                      Pro Event Pass
+                    </div>
                   </div>
-                  <div className="mt-1 text-[9px] text-[#475569] leading-tight">
-                    Once-off for this event (7–100+ spots)
+                  <div className="mt-1.5 text-[10px] text-[#475569] leading-tight">
+                    Once-off • 31–200+ spots, CSV export &amp; ad-free wall
                   </div>
                 </button>
 
@@ -6373,46 +6217,27 @@ export default function EventWallAndCheckoutPage() {
                 <button
                   type="button"
                   onClick={() => setProBoostTier(proBoostTier === "r790" ? "r790" : "r79")}
-                  className={`rounded-2xl border p-2.5 transition relative flex flex-col justify-between ${
+                  className={`rounded-2xl border p-3 transition relative flex flex-col justify-between ${
                     proBoostTier === "r79" || proBoostTier === "r790"
                       ? "border-[#007749] bg-emerald-50/70 ring-1 ring-[#007749]"
                       : "border-[#E6E2D8] bg-[#FAF8F5] hover:bg-slate-50"
                   }`}
                 >
-                  <span className="absolute -top-2 left-2 rounded-full bg-[#007749] px-1.5 py-0.2 text-[8px] font-black uppercase text-white">
+                  <span className="absolute -top-2 left-2.5 rounded-full bg-[#007749] px-1.5 py-0.2 text-[8px] font-black uppercase text-white">
                     Popular
                   </span>
                   <div>
-                    <div className="font-mono-num font-black text-xs sm:text-sm text-[#0F172A]">
+                    <div className="font-mono-num font-black text-sm text-[#0F172A]">
                       {proBoostTier === "r790" ? "R790" : "R79"}
                     </div>
-                    <div className="text-[10px] font-bold text-amber-700 leading-tight mt-0.5">
-                      Club Pass 👑
+                    <div className="text-[11px] font-bold text-amber-700 leading-tight mt-0.5">
+                      Organiser Club Pass 👑
                     </div>
                   </div>
-                  <div className="mt-1 text-[9px] text-[#475569] leading-tight">
-                    {proBoostTier === "r790" ? "Annual • 2 Mo Free" : "Monthly • Unlimited"}
-                  </div>
-                </button>
-
-                {/* Tier 3: R249 Tournament Pass (High Anchor) */}
-                <button
-                  type="button"
-                  onClick={() => setProBoostTier("r249")}
-                  className={`rounded-2xl border p-2.5 transition flex flex-col justify-between ${
-                    proBoostTier === "r249"
-                      ? "border-[#007749] bg-emerald-50/70 ring-1 ring-[#007749]"
-                      : "border-[#E6E2D8] bg-[#FAF8F5] hover:bg-slate-50"
-                  }`}
-                >
-                  <div>
-                    <div className="font-mono-num font-black text-xs sm:text-sm text-[#0F172A]">R249</div>
-                    <div className="text-[10px] font-bold text-purple-700 leading-tight mt-0.5">
-                      Tournament 🏆
-                    </div>
-                  </div>
-                  <div className="mt-1 text-[9px] text-[#475569] leading-tight">
-                    Multi-Gate PINs + Custom Sponsor Logo
+                  <div className="mt-1.5 text-[10px] text-[#475569] leading-tight">
+                    {proBoostTier === "r790"
+                      ? "Annual • Unlimited 31–200+ events & Weekly Clone"
+                      : "Monthly • Unlimited 31–200+ events & Weekly Clone"}
                   </div>
                 </button>
               </div>
@@ -6481,42 +6306,44 @@ export default function EventWallAndCheckoutPage() {
                   <div className="flex items-center justify-between">
                     <span className="font-extrabold text-[#0F172A] flex items-center gap-1.5">
                       <CreditCard className="h-4 w-4 text-[#007749]" />
-                      <span>Instant 1-Tap Yoco Gateway</span>
+                      <span>Yoco Hosted SaaS Checkout</span>
                     </span>
                     <span className="font-mono-num font-black text-sm text-[#007749]">
                       {proBoostTier === "r29"
                         ? "R29.00"
                         : proBoostTier === "r79"
                         ? "R79.00"
-                        : proBoostTier === "r790"
-                        ? "R790.00"
-                        : "R249.00"}
+                        : "R790.00"}
                     </span>
                   </div>
                   <p className="text-[11px] text-[#475569] leading-relaxed">
-                    Powered by <strong>Yoco Technologies (Pty) Ltd</strong>. Settle instantly via Apple Pay, Google Pay, or Visa/Mastercard debit and credit cards. Instant digital pass unlock upon payment.
+                    Powered by <strong>Yoco Technologies (Pty) Ltd</strong>. Settle your host software pass securely via Apple Pay, Google Pay, or Visa/Mastercard. Unlocks immediately after payment.
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const sampleRef = `YOCO-${proBoostTier.toUpperCase()}-${event.slug.slice(0, 6).toUpperCase()}-${Date.now().toString().slice(-4)}`;
-                      setProBoostRefInput(sampleRef);
-                    }}
-                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#007749] py-2.5 text-xs font-extrabold text-white shadow-xs hover:bg-[#005F3A]"
-                  >
-                    <CreditCard className="h-3.5 w-3.5" />
-                    <span>
-                      Pay{" "}
-                      {proBoostTier === "r29"
-                        ? "R29.00"
-                        : proBoostTier === "r79"
-                        ? "R79.00"
-                        : proBoostTier === "r790"
-                        ? "R790.00"
-                        : "R249.00"}{" "}
-                      via Yoco 1-Tap →
-                    </span>
-                  </button>
+                  {isPlayApp ? (
+                    <p className="rounded-xl border border-[#E6E2D8] bg-white px-3 py-2.5 text-xs font-semibold text-[#475569] text-center">
+                      1–30 spots included free. Larger 31+ spot events require an active Organiser plan.
+                    </p>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={proBoostYocoLoading}
+                      onClick={handleStartYocoHostPass}
+                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#007749] py-2.5 text-xs font-extrabold text-white shadow-xs hover:bg-[#005F3A] disabled:opacity-60"
+                    >
+                      <CreditCard className="h-3.5 w-3.5" />
+                      <span>
+                        {proBoostYocoLoading
+                          ? "Opening Yoco Checkout..."
+                          : `Pay ${
+                              proBoostTier === "r29"
+                                ? "R29.00"
+                                : proBoostTier === "r79"
+                                ? "R79.00"
+                                : "R790.00"
+                            } via Yoco Checkout →`}
+                      </span>
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="mt-3 rounded-2xl border border-[#E6E2D8] bg-[#FAF8F5] p-3.5 text-xs space-y-1.5">
@@ -6604,28 +6431,26 @@ export default function EventWallAndCheckoutPage() {
                   ? "Verifying Software Pass..."
                   : `👑 Confirm & Unlock ${
                       proBoostTier === "r29"
-                        ? "R29 Pro Event Boost"
+                        ? "R29 Pro Event Pass"
                         : proBoostTier === "r79"
                         ? "R79/mo Club Pass"
-                        : proBoostTier === "r790"
-                        ? "R790/yr Annual Club Pass"
-                        : "R249 Tournament Pass"
+                        : "R790/yr Annual Club Pass"
                     }`}
               </button>
             </form>
 
-            {/* ROI Framing & Solopreneur Guarantee Footnotes */}
+            {/* Pure SaaS Zero Guest Fee Footnotes */}
             <div className="mt-3.5 pt-3 border-t border-[#E6E2D8] space-y-1 text-[10px] text-[#64748B]">
               <p className="flex items-center gap-1.5">
-                <span className="font-bold text-[#007749]">💡 ROI Framing:</span>
+                <span className="font-bold text-[#007749]">💡 Pure SaaS Value:</span>
                 <span>
-                  With &ldquo;+R2/spot covers my R29&rdquo; checked, your squad reimburses 100% of this fee automatically.
+                  1–30 spots are R0 free forever. R29 once-off or R79/mo unlocks 31–200+ spots, CSV export, and ad-free walls.
                 </span>
               </p>
               <p className="flex items-center gap-1.5">
                 <span className="font-bold text-[#0F172A]">🛡️ Solopreneur Guarantee:</span>
                 <span>
-                  14-day satisfaction refund window. 1-click self-serve subscription cancellation anytime.
+                  Zero guest clearing fees. 14-day refund window and 1-click cancellation anytime.
                 </span>
               </p>
             </div>

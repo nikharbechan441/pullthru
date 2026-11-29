@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "5-a-Side Soccer & Padel Court Split App — PullThru SA",
+  title: "5-a-Side Soccer & Padel Court Split App",
   description:
     "Split 5-a-side soccer pitches and Padel 4-ball court bookings on WhatsApp in 15 seconds. R0 guest fees via PayShap & Capitec PayMe plus Team Bib Generator.",
   alternates: {

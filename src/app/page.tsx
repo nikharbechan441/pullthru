@@ -2,10 +2,17 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useIsPlayApp } from "@/lib/playTwa";
+import { IS_PLAY_STORE_LIVE, PLAY_STORE_URL } from "@/lib/playStoreConfig";
 import Navbar, { SouthAfricaFlagSvg } from "@/components/Navbar";
+import PlayAppHome from "@/components/PlayAppHome";
 import { PullThruIconSvg } from "@/components/PullThruLogo";
 import { triggerHaptic } from "@/lib/haptics";
 import { calculateCheckoutSplit, formatZar } from "@/lib/fees";
+import {
+  getRollingMonthPairLabel,
+  getRollingRelativeSaDate,
+} from "@/lib/dateFormat";
 import { EventItem, EventMode } from "@/types/database";
 import {
   ArrowRight,
@@ -41,30 +48,43 @@ interface ShowcaseEventCard {
 
 const FALLBACK_EVENTS: ShowcaseEventCard[] = [
   {
+    slug: "dezemba-braai-year-end",
+    mode: "tiered",
+    modeLabel: "Dezemba Special",
+    category: "🔥 Dezemba Braai",
+    title: "Dezemba Braai & Office Year-End Split",
+    hostName: "Kagiso Pillay",
+    eventDate: getRollingRelativeSaDate(6, "14:30"),
+    locationName: "Bryanston Country Lapa, Joburg",
+    priceZar: 250,
+    spotsLocked: 12,
+    maxSpots: 20,
+  },
+  {
     slug: "thursday-fives-sandton",
     mode: "fixed",
     modeLabel: "Fixed Split",
     category: "⚽ 5-a-Side",
     title: "Thursday Night 5-a-Side @ Fives Sandton",
     hostName: "Tariq Davids",
-    eventDate: "Thu, 29 Oct • 19:00",
+    eventDate: getRollingRelativeSaDate(4, "19:00"),
     locationName: "Fives Futbol Sandton, Pitch 3",
     priceZar: 100,
-    spotsLocked: 8,
+    spotsLocked: 4,
     maxSpots: 10,
   },
   {
-    slug: "bokke-test-spitbraai",
-    mode: "tiered",
-    modeLabel: "Multi-Tier",
-    category: "🥩 Spitbraai",
-    title: "Bokke vs NZ Saturday Spitbraai",
-    hostName: "Riaan van der Merwe",
-    eventDate: "Sat, 31 Oct • 14:30",
-    locationName: "Riaan's Lapa, Centurion",
-    priceZar: 220,
-    spotsLocked: 7,
-    maxSpots: 20,
+    slug: "clifton-sunset-catamaran",
+    mode: "fixed",
+    modeLabel: "Fixed Split",
+    category: "⛵ Sunset Charter",
+    title: "Chloe's Mirage Sunset Catamaran",
+    hostName: "Chloe Botha",
+    eventDate: getRollingRelativeSaDate(6, "16:30", { nextWeek: true }),
+    locationName: "V&A Waterfront Pierhead → Clifton 4th",
+    priceZar: 250,
+    spotsLocked: 13,
+    maxSpots: 16,
   },
   {
     slug: "mrs-dlamini-baby-shower",
@@ -73,7 +93,7 @@ const FALLBACK_EVENTS: ShowcaseEventCard[] = [
     category: "🎁 Baby Shower Kitty",
     title: "Zanele's Surprise Baby Shower & Pram Pot",
     hostName: "Mbali Khumalo",
-    eventDate: "Sun, 1 Nov • 11:00",
+    eventDate: getRollingRelativeSaDate(0, "11:00"),
     locationName: "The Secret Tea Garden, Morningside",
     priceZar: 150,
     spotsLocked: 6,
@@ -82,26 +102,13 @@ const FALLBACK_EVENTS: ShowcaseEventCard[] = [
     raisedZar: 2150,
   },
   {
-    slug: "clifton-sunset-catamaran",
-    mode: "fixed",
-    modeLabel: "Fixed Split",
-    category: "⛵ Sunset Charter",
-    title: "Chloe's 25th Mirage Sunset Catamaran",
-    hostName: "Chloe Botha",
-    eventDate: "Sat, 7 Nov • 16:30",
-    locationName: "V&A Waterfront Pierhead → Clifton 4th",
-    priceZar: 250,
-    spotsLocked: 13,
-    maxSpots: 16,
-  },
-  {
     slug: "seapoint-sunrise-run-club",
     mode: "free",
     modeLabel: "Free RSVP",
     category: "🏃 Run Club",
     title: "Saturday 5km Sea Point Prom Run + Brekkie",
     hostName: "Sbu & Chloe",
-    eventDate: "Sat, 24 Oct • 07:00",
+    eventDate: getRollingRelativeSaDate(6, "07:00"),
     locationName: "Sea Point Pavilion Clock",
     priceZar: 0,
     spotsLocked: 4,
@@ -109,23 +116,7 @@ const FALLBACK_EVENTS: ShowcaseEventCard[] = [
   },
 ];
 
-function formatEventDateShort(raw: string): string {
-  if (!raw) return "This Weekend • SAST";
-  return raw.replace(/\s*SAST$/i, "").trim();
-}
-
-function getModeLabel(mode: EventMode): string {
-  switch (mode) {
-    case "fixed":
-      return "Fixed Split";
-    case "tiered":
-      return "Multi-Tier";
-    case "pot":
-      return "Gift Pot";
-    case "free":
-      return "Free RSVP";
-  }
-}
+const CURATED_HOMEPAGE_SLUGS = new Set(FALLBACK_EVENTS.map((ev) => ev.slug));
 
 interface HeroVibePreview {
   id: "fives" | "braai" | "pot" | "padel" | "run";
@@ -166,11 +157,11 @@ const HERO_VIBE_PREVIEWS: Record<HeroVibePreview["id"], HeroVibePreview> = {
     presetHref: "/create?preset=fives",
     liveHref: "/e/thursday-fives-sandton",
     modeBadge: "⚽ Fixed Split",
-    whenWhere: "Thu, 19:00 • Sandton",
+    whenWhere: getRollingRelativeSaDate(4, "19:00") + " • Sandton",
     title: "Thursday 5-a-Side @ Fives Sandton",
     hostSubtitle: "Hosted by Tariq Davids • Direct PayShap / Capitec PayMe",
     priceBadge: "R100 / player",
-    lockedCount: 8,
+    lockedCount: 4,
     maxCount: 10,
     squadRows: [
       { num: "#1", initials: "SK", name: "Siya K", tag: "⚽ Match Ball", isFirst: true },
@@ -186,17 +177,17 @@ const HERO_VIBE_PREVIEWS: Record<HeroVibePreview["id"], HeroVibePreview> = {
   },
   braai: {
     id: "braai",
-    pillLabel: "🥩 Spitbraai",
-    ctaLabel: "⚡ Start a Spitbraai Link",
+    pillLabel: "🔥 Dezemba Braai",
+    ctaLabel: "⚡ Start a Braai Link",
     presetHref: "/create?preset=braai",
-    liveHref: "/e/bokke-test-spitbraai",
+    liveHref: "/e/dezemba-braai-year-end",
     modeBadge: "🥩 Multi-Tier",
-    whenWhere: "Sat, 14:30 • Centurion",
-    title: "Bokke vs NZ Saturday Spitbraai",
-    hostSubtitle: "Hosted by Riaan v.d. Merwe • Direct FNB PayShap",
-    priceBadge: "R220 / Full Braai",
-    lockedCount: 14,
-    maxCount: 16,
+    whenWhere: getRollingRelativeSaDate(6, "14:30") + " • Bryanston",
+    title: "Dezemba Braai & Office Year-End Split",
+    hostSubtitle: "Hosted by Kagiso Pillay • Direct FNB PayShap",
+    priceBadge: "R250 / Full Braai",
+    lockedCount: 12,
+    maxCount: 20,
     squadRows: [
       { num: "#1", initials: "RV", name: "Riaan & Ané (+1)", tag: "🔥 Sekelbos", isFirst: true },
       { num: "#2", initials: "SD", name: "Sipho Dladla", tag: "🧊 6x Ice" },
@@ -290,6 +281,7 @@ const HERO_VIBE_PREVIEWS: Record<HeroVibePreview["id"], HeroVibePreview> = {
 };
 
 export default function HomePage() {
+  const isPlayApp = useIsPlayApp();
   const [events, setEvents] = useState<ShowcaseEventCard[]>(FALLBACK_EVENTS);
   const [activeModeFilter, setActiveModeFilter] = useState<"all" | EventMode>("all");
   const [spotPriceZar, setSpotPriceZar] = useState<number>(150);
@@ -303,18 +295,27 @@ export default function HomePage() {
   const [heroClaimedItem, setHeroClaimedItem] = useState<boolean>(false);
 
   const activeHeroVibe = HERO_VIBE_PREVIEWS[heroVibeId];
-  const effectiveHeroLocked = heroTestLocked
-    ? Math.min(activeHeroVibe.maxCount, activeHeroVibe.lockedCount + 1)
+  const matchedDemoCard = events.find(
+    (ev) => `/e/${ev.slug}` === activeHeroVibe.liveHref
+  );
+  const baseHeroLocked = matchedDemoCard
+    ? matchedDemoCard.spotsLocked
     : activeHeroVibe.lockedCount;
+  const baseHeroMax = matchedDemoCard?.maxSpots ?? activeHeroVibe.maxCount;
+  const effectiveHeroLocked = heroTestLocked
+    ? Math.min(baseHeroMax, baseHeroLocked + 1)
+    : baseHeroLocked;
+  const baseHeroRaisedZar = matchedDemoCard?.raisedZar ?? activeHeroVibe.raisedZar ?? 0;
+  const baseHeroTargetZar = matchedDemoCard?.targetPotZar ?? activeHeroVibe.targetZar ?? 3000;
   const effectiveHeroRaisedZar =
-    activeHeroVibe.isPot && activeHeroVibe.raisedZar
+    activeHeroVibe.isPot && baseHeroRaisedZar
       ? heroTestLocked
-        ? activeHeroVibe.raisedZar + 250
-        : activeHeroVibe.raisedZar
+        ? baseHeroRaisedZar + 250
+        : baseHeroRaisedZar
       : 0;
-  const effectiveHeroPct = activeHeroVibe.isPot && activeHeroVibe.targetZar
-    ? Math.min(100, Math.round((effectiveHeroRaisedZar / activeHeroVibe.targetZar) * 100))
-    : Math.min(100, Math.round((effectiveHeroLocked / activeHeroVibe.maxCount) * 100));
+  const effectiveHeroPct = activeHeroVibe.isPot && baseHeroTargetZar
+    ? Math.min(100, Math.round((effectiveHeroRaisedZar / baseHeroTargetZar) * 100))
+    : Math.min(100, Math.round((effectiveHeroLocked / baseHeroMax) * 100));
 
   useEffect(() => {
     let active = true;
@@ -337,32 +338,33 @@ export default function HomePage() {
 
         if (!active || rawList.length === 0) return;
 
-        const mapped: ShowcaseEventCard[] = rawList.map((ev) => {
-          const fallback = FALLBACK_EVENTS.find((f) => f.slug === ev.slug);
+        // Hard-whitelist ONLY curated official demo slugs on homepage (never display user/bot test slugs)
+        const liveBySlug = new Map(
+          rawList
+            .filter((ev) => CURATED_HOMEPAGE_SLUGS.has(ev.slug))
+            .map((ev) => [ev.slug, ev])
+        );
+
+        const mapped: ShowcaseEventCard[] = FALLBACK_EVENTS.map((fallback) => {
+          const live = liveBySlug.get(fallback.slug);
+          if (!live) return fallback;
           const locked =
-            typeof ev.spots_locked === "number"
-              ? ev.spots_locked
-              : typeof ev.spots_taken === "number"
-              ? ev.spots_taken
-              : fallback?.spotsLocked ?? 8;
+            typeof live.spots_locked === "number"
+              ? live.spots_locked
+              : typeof live.spots_taken === "number"
+              ? live.spots_taken
+              : fallback.spotsLocked;
 
           return {
-            slug: ev.slug,
-            mode: ev.mode,
-            modeLabel: fallback?.modeLabel || getModeLabel(ev.mode),
-            category: ev.category_vibe || fallback?.category || "🇿🇦 Mzansi Event",
-            title: ev.title,
-            hostName: ev.host_name || fallback?.hostName || "Verified Host",
-            eventDate: formatEventDateShort(ev.event_date || fallback?.eventDate || "This Weekend"),
-            locationName: ev.location_name || fallback?.locationName || "Johannesburg / Cape Town",
-            priceZar: ev.price_zar,
+            ...fallback,
+            priceZar: typeof live.price_zar === "number" ? live.price_zar : fallback.priceZar,
             spotsLocked: locked,
-            maxSpots: ev.max_spots,
-            targetPotZar: ev.target_pot_zar ?? fallback?.targetPotZar,
+            maxSpots: live.max_spots ?? fallback.maxSpots,
+            targetPotZar: live.target_pot_zar ?? fallback.targetPotZar,
             raisedZar:
-              typeof ev.total_raised_zar === "number"
-                ? ev.total_raised_zar
-                : fallback?.raisedZar,
+              typeof live.total_raised_zar === "number"
+                ? live.total_raised_zar
+                : fallback.raisedZar,
           };
         });
 
@@ -405,23 +407,15 @@ export default function HomePage() {
       return;
     }
     const resolvedTitle = trimmedTitle;
-    const isFreeMode = quickPriceZar === 0;
-    const resolvedHost = quickHostName.trim() || (isFreeMode ? "Event Organiser" : "");
-    const resolvedPhone = quickHostPhone.trim();
-
-    // For Paid splits, if they haven't typed their name or phone yet, jump straight to /create with prefilled query params.
-    // For Free Roll-Calls (mode === "free"), no phone number or bank details are required (Zero-Phone Privacy Mode)!
-    if (!isFreeMode && (!resolvedHost || resolvedPhone.replace(/\D/g, "").length < 9)) {
-      const params = new URLSearchParams({
-        mode: "fixed",
-        title: resolvedTitle,
-        price: String(Math.max(15, quickPriceZar)),
-        spots: String(quickSpots),
-      });
-      window.location.href = `/create?${params.toString()}`;
+    if (quickPriceZar > 0 && quickPriceZar < 15) {
+      setQuickError("Minimum paid split is R15 per spot, or switch to Free RSVP.");
       return;
     }
+    const isFreeMode = quickPriceZar === 0;
+    const resolvedHost = quickHostName.trim() || "Event Organiser";
+    const resolvedPhone = quickHostPhone.trim();
 
+    // Instant 15-Second Create directly from Hero (PayShap / Cell Number is optional and can be added later)
     const parsedWhenWhere = quickWhenWhere.trim();
     const splitParts = parsedWhenWhere
       ? parsedWhenWhere.split(/\s*(?:•|@|\bat\b|,|-)\s*/i).map((s) => s.trim()).filter(Boolean)
@@ -488,6 +482,28 @@ export default function HomePage() {
       <div className="flex flex-col flex-1">
         <Navbar />
 
+      {isPlayApp ? (
+        <PlayAppHome
+          events={events}
+          quickTitle={quickTitle}
+          setQuickTitle={setQuickTitle}
+          quickSpots={quickSpots}
+          setQuickSpots={setQuickSpots}
+          quickPriceZar={quickPriceZar}
+          setQuickPriceZar={setQuickPriceZar}
+          quickHostName={quickHostName}
+          setQuickHostName={setQuickHostName}
+          quickHostPhone={quickHostPhone}
+          setQuickHostPhone={setQuickHostPhone}
+          quickWhenWhere={quickWhenWhere}
+          setQuickWhenWhere={setQuickWhenWhere}
+          quickPublishing={quickPublishing}
+          quickError={quickError}
+          setQuickError={setQuickError}
+          onQuickCreate={handleQuickCreateFromHero}
+        />
+      ) : (
+      <div className="web-only-home flex flex-col flex-1">
       <main className="flex-1">
         {/* =========================================================
             1. COMPACT, HIGH-DENSITY 2-COLUMN HERO
@@ -496,7 +512,8 @@ export default function HomePage() {
           <div className="max-w-7xl mx-auto px-5 sm:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
               {/* Left Column (7 cols) */}
-              <div className="lg:col-span-7 space-y-5">
+              <div className="lg:col-span-7 space-y-3.5 sm:space-y-5">
+
                 <div className="inline-flex items-center gap-2.5 rounded-full border border-[#007749]/30 bg-[#007749]/10 px-3.5 py-1.5 text-xs font-bold text-[#007749] shadow-xs">
                   <SouthAfricaFlagSvg className="h-3.5 w-5" />
                   <span>See who&apos;s actually pulling through</span>
@@ -521,7 +538,7 @@ export default function HomePage() {
                         ⚡
                       </span>
                       <span className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
-                        8-Second WhatsApp Roll-Call Builder
+                        15-Second WhatsApp Roll-Call Builder
                       </span>
                     </div>
                     <div className="inline-flex rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] p-0.5 text-[11px] font-extrabold">
@@ -564,7 +581,7 @@ export default function HomePage() {
                           setQuickTitle(e.target.value);
                           if (quickError) setQuickError(null);
                         }}
-                        placeholder="What are you organizing? (e.g. Saturday Braai, Thursday Fives, Padel)"
+                        placeholder="e.g. Dezemba Braai, 5-a-Side..."
                         className="w-full rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] px-3 py-2 text-xs sm:text-sm font-bold text-[#0F172A] placeholder-[#64748B] focus:border-[#007749] focus:bg-white focus:outline-none"
                       />
                     </div>
@@ -572,7 +589,7 @@ export default function HomePage() {
                     {/* Input 2: Spots & Price (or R0 Free) */}
                     <div className="sm:col-span-3">
                       <label htmlFor="hero-quick-spots" className="block text-[11px] font-extrabold uppercase tracking-wider text-[#0F172A] mb-1">
-                        2. Spots (1–30+ Free)
+                        2. Spots (1–30 Free)
                       </label>
                       <div className="flex items-center gap-1">
                         {[4, 10, 15, 30].map((cnt) => (
@@ -612,6 +629,7 @@ export default function HomePage() {
                         <input
                           id="hero-quick-price"
                           type="number"
+                          inputMode="numeric"
                           min={0}
                           max={5000}
                           step={5}
@@ -655,14 +673,14 @@ export default function HomePage() {
                     ) : (
                       <div>
                         <label htmlFor="hero-quick-phone" className="block text-[11px] font-extrabold uppercase tracking-wider text-[#0F172A] mb-1">
-                          3B. Your PayShap / Cell Number
+                          3B. Your PayShap / Cell Number (Optional - add later)
                         </label>
                         <input
                           id="hero-quick-phone"
                           type="tel"
                           value={quickHostPhone}
                           onChange={(e) => setQuickHostPhone(e.target.value)}
-                          placeholder="e.g. 082 123 4567"
+                          placeholder="e.g. 082 123 4567 (optional)"
                           className="w-full rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] px-3 py-2 text-xs sm:text-sm font-mono-num font-bold text-[#0F172A] placeholder-[#64748B] focus:border-[#007749] focus:bg-white focus:outline-none"
                         />
                       </div>
@@ -683,7 +701,7 @@ export default function HomePage() {
                       <span>
                         {quickPublishing
                           ? "Creating Your Live Link..."
-                          : "📲 Create & Share to WhatsApp (8 sec)"}
+                          : "📲 Create & Share to WhatsApp (15 sec)"}
                       </span>
                       <ArrowRight className="h-4 w-4 stroke-[2.2]" />
                     </button>
@@ -733,7 +751,7 @@ export default function HomePage() {
                 {/* Compact 4-Stat Proof Grid (With Bra Kay's R0 Host Fee Clarity) */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3">
                   <div className="rounded-2xl border border-slate-200/80 bg-white px-3.5 py-3 card-elevated">
-                    <p className="font-mono-num text-base font-extrabold text-[#007749]">25 sec</p>
+                    <p className="font-mono-num text-base font-extrabold text-[#007749]">15 sec</p>
                     <p className="text-xs font-medium text-[#475569]">Link Creation</p>
                   </div>
                   <div className="rounded-2xl border border-slate-200/80 bg-white px-3.5 py-3 card-elevated">
@@ -775,12 +793,12 @@ export default function HomePage() {
                   {/* Clean Gradient Progress Bar (Supports Both Spot Caps & Gift Pot Thermometer) */}
                   <div className="mt-4 rounded-2xl bg-[#FAF8F5] border border-slate-200/80 p-3.5">
                     <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-[#0F172A] mb-2">
-                      <span className="font-mono-num">
+                      <span>
                         {activeHeroVibe.isPot
                           ? `🎁 ${formatZar(effectiveHeroRaisedZar)} / ${formatZar(
-                              activeHeroVibe.targetZar || 3000
+                              baseHeroTargetZar || 3000
                             )} (${effectiveHeroLocked} In)`
-                          : `🔥 ${effectiveHeroLocked} / ${activeHeroVibe.maxCount} Spots Locked In`}
+                          : `🔥 ${effectiveHeroLocked} / ${baseHeroMax} Spots Locked In`}
                       </span>
                       <span className="font-mono-num text-[#007749] font-black">
                         {activeHeroVibe.priceBadge}
@@ -808,7 +826,7 @@ export default function HomePage() {
                           : "text-[#475569] hover:text-[#0F172A]"
                       }`}
                     >
-                      👥 Squad ({effectiveHeroLocked}/{activeHeroVibe.maxCount})
+                      👥 Squad ({effectiveHeroLocked}/{baseHeroMax})
                     </button>
                     <button
                       type="button"
@@ -876,7 +894,7 @@ export default function HomePage() {
                                   {isSimulatedRow ? "You (Just Locked In ⚡)" : guest.name}
                                 </span>
                                 <span className="hidden sm:inline text-xs text-[#475569] truncate">
-                                  • {isSimulatedRow ? "Capitec Pay" : guest.tag}
+                                  • {isSimulatedRow ? "Capitec PayMe" : guest.tag}
                                 </span>
                               </div>
                               <span className="inline-flex shrink-0 items-center rounded-full bg-[#007749]/10 px-2.5 py-0.5 text-xs font-semibold text-[#007749]">
@@ -985,7 +1003,7 @@ export default function HomePage() {
                         ? "↻ Reset Demo Spot"
                         : activeHeroVibe.isPot
                         ? "+ Test Chipping In"
-                        : `+ Test Locking Spot #${ activeHeroVibe.lockedCount + 1 }`}
+                        : `+ Test Locking Spot #${baseHeroLocked + 1}`}
                     </button>
 
                     <div className="flex items-center gap-3">
@@ -1026,7 +1044,7 @@ export default function HomePage() {
                 How PullThru Works
               </h2>
               <p className="mt-2 text-base text-[#475569]">
-                No app downloads. Built for Mzansi group chats and braais.
+                Guests never download an app; hosts can install the Android app for instant roll-call tracking. Built for Mzansi group chats and braais.
               </p>
             </div>
 
@@ -1040,7 +1058,7 @@ export default function HomePage() {
                   Make a link
                 </h3>
                 <p className="mt-2 text-sm text-[#475569] leading-relaxed">
-                  Pick an event title, spot price, and add your PayShap number, Capitec PayMe link, or bank details in 25 seconds.
+                  Pick an event title, spot price, and add your PayShap number, Capitec PayMe link, or bank details in 15 seconds.
                 </p>
                 <div className="mt-4 flex items-center gap-2 text-xs font-bold text-[#007749]">
                   <CheckCircle2 className="h-4 w-4" />
@@ -1120,7 +1138,7 @@ export default function HomePage() {
                 </h2>
               </div>
               <p className="text-sm text-[#475569] max-w-md">
-                Tap any live demo to see how real South African squads lock spots, direct-pay hosts, and coordinate braais in 25 seconds.
+                Tap any live demo to see how real South African squads lock spots, direct-pay hosts, and coordinate braais in 15 seconds.
               </p>
             </div>
 
@@ -1243,7 +1261,7 @@ export default function HomePage() {
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-[#FFB81C]">
                       <Zap className="h-3.5 w-3.5" />
-                      <span>Your Turn • 25s Setup</span>
+                      <span>Your Turn • 15s Setup</span>
                     </span>
                     <SouthAfricaFlagSvg className="h-3.5 w-5" />
                   </div>
@@ -1422,18 +1440,27 @@ export default function HomePage() {
            ========================================================= */}
         <section id="calculator" className="scroll-mt-16 bg-[#F3F0EA] py-10 sm:py-14 border-t border-[#E6E2D8]">
           <div className="max-w-7xl mx-auto px-5 sm:px-8 space-y-10">
-            {/* 100% Free Banner (No R29 Paywall for 5-a-Side or Braais) */}
+            {/* Unified SaaS Tier Banner: 1-30 Free • 31+ R29 Pro / R79/mo Club */}
             <div className="rounded-3xl border-2 border-[#007749] bg-white p-6 sm:p-8 shadow-sm">
               <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
                 <div className="space-y-2 max-w-2xl">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-[#007749]/30 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-[#007749]">
-                    🎉 100% Free for Hosts &amp; Squads • 1 to 100+ Spots
+                    {isPlayApp
+                      ? "🎉 Squad Free (1–30 Spots • R0 Guest Fee)"
+                      : "🎉 Squad Free (1–30 Spots • R0) • Pro Event Pass (31+ Spots • R29)"}
                   </span>
                   <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
-                    R0 Host Fee. R0 Guest Fee. Direct to Your PayShap.
+                    R0 Guest Fee. 1–30 Spots Free Forever. Direct to Your PayShap.
                   </h2>
                   <p className="text-sm text-[#475569] leading-relaxed">
-                    Whether it&apos;s 4 players for Padel, 10 players for Thursday 5-a-side soccer, or 25 friends for a Saturday spitbraai — PullThru is <strong className="text-[#0F172A]">100% free</strong>. Guests join the roll-call in 1 tap and pay your PayShap or cash directly.
+                    Whether it&apos;s 4 players for Padel, 10 players for Thursday 5-a-side soccer, or 25 friends for a Saturday spitbraai — <strong className="text-[#0F172A]">1–30 spots are R0 free forever</strong>.{" "}
+                    {isPlayApp
+                      ? "1–30 spots included free. Larger 31+ spot events require an active Organiser plan."
+                      : (
+                        <>
+                          Running 31–200+ guest events? Unlock <strong className="text-[#0F172A]">R29 once-off</strong> or <strong className="text-[#0F172A]">R79/mo Club Pass</strong> with CSV export &amp; ad-free walls.
+                        </>
+                      )}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -1545,9 +1572,13 @@ export default function HomePage() {
                       <span className="font-mono-num font-bold text-[#007749]">R0.00 (Free)</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[#475569]">PullThru Host Platform Fee ({guestCount} spots)</span>
+                      <span className="text-[#475569]">PullThru Host Tier ({guestCount} spots)</span>
                       <span className="font-mono-num font-bold text-[#007749]">
-                        R0.00 (100% Free)
+                        {guestCount > 30
+                          ? isPlayApp
+                            ? "31+ Spot Organiser Plan"
+                            : "R29 Pro Pass (or R79/mo Club)"
+                          : "R0.00 (1–30 Spots Free)"}
                       </span>
                     </div>
                     <div className="flex items-center justify-between rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-[#007749]">
@@ -1651,7 +1682,7 @@ export default function HomePage() {
                   <div className="flex items-center gap-2">
                     <span className="text-xl">⚡</span>
                     <h3 className="font-display text-lg font-bold text-[#0F172A]">
-                      The 25-Second PullThru Link
+                      The 15-Second PullThru Link
                     </h3>
                   </div>
                   <span className="rounded-full bg-[#007749]/10 text-[#007749] px-2.5 py-0.5 text-xs font-bold">
@@ -1674,7 +1705,7 @@ export default function HomePage() {
                   </li>
                   <li className="flex items-start gap-2.5">
                     <span className="text-[#007749] font-bold shrink-0 mt-0.5">✓</span>
-                    <span><strong>Direct venue payout:</strong> Option to pay court or venue hire directly from the pot.</span>
+                    <span><strong>Zero-Middleman Direct Pay:</strong> Guests pay your bank directly via PayShap or Capitec PayMe, then you settle the venue once.</span>
                   </li>
                 </ul>
 
@@ -1684,7 +1715,7 @@ export default function HomePage() {
                     onClick={() => triggerHaptic("medium")}
                     className="tap-tactile flex w-full items-center justify-center gap-2 rounded-full bg-[#007749] px-5 py-3 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-[#005F3A] transition-all active:scale-[0.98]"
                   >
-                    <span>Create Your Event Link in 25s</span>
+                    <span>Create Your Event Link in 15s</span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
@@ -1697,7 +1728,7 @@ export default function HomePage() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
                   <div>
                     <span className="text-[11px] font-bold uppercase tracking-wider text-[#007749]">
-                      South African Event &amp; Kitty Comparison (As of Oct 2026)
+                      South African Event &amp; Kitty Comparison ({getRollingMonthPairLabel()})
                     </span>
                     <h3 className="font-display text-lg sm:text-xl font-extrabold text-[#0F172A] mt-0.5">
                       How PullThru Compares to Global &amp; Local Alternatives
@@ -1735,7 +1766,7 @@ export default function HomePage() {
                       </tr>
                       <tr>
                         <td className="py-3 pr-4 font-semibold">Host Setup Speed</td>
-                        <td className="py-3 px-4 font-bold text-[#007749] bg-emerald-50/40">25 seconds (No password)</td>
+                        <td className="py-3 px-4 font-bold text-[#007749] bg-emerald-50/40">15 seconds (No password)</td>
                         <td className="py-3 px-4 text-[#475569]">1–2 mins</td>
                         <td className="py-3 px-4 text-[#64748B]">10+ mins (Organizer account)</td>
                         <td className="py-3 pl-4 text-[#475569]">1 min + hours chasing</td>
@@ -1771,69 +1802,8 @@ export default function HomePage() {
           </div>
         </section>
       </main>
-
-      {/* =========================================================
-          5. MINIMAL EDITORIAL FOOTER
-         ========================================================= */}
-      <footer className="bg-white border-t border-[#E6E2D8] py-8">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-[#E6E2D8]">
-            <div className="flex items-center gap-2.5">
-              <PullThruIconSvg size={32} />
-              <span className="font-display text-lg font-extrabold text-[#0F172A]">
-                PullThru.co.za
-              </span>
-              <SouthAfricaFlagSvg className="h-3.5 w-5" />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-6 text-sm font-medium text-[#475569]">
-              <Link href="/create" className="hover:text-[#0F172A] transition-colors">
-                Create Event Link
-              </Link>
-              <Link href="/split-bill" className="text-[#007749] font-bold hover:text-[#005F3A] transition-colors">
-                🧾 Split a Bill &amp; Tip
-              </Link>
-              <Link href="/braai-calculator" className="text-[#007749] font-bold hover:text-[#005F3A] transition-colors">
-                🥩 Free Braai Calculator
-              </Link>
-              <Link href="/for-venues" className="text-[#007749] font-bold hover:text-[#005F3A] transition-colors">
-                🏟️ For Venues &amp; Clubs
-              </Link>
-              <Link href="/5-a-side-and-padel" className="text-[#007749] font-bold hover:text-[#005F3A] transition-colors">
-                ⚽ 5-a-Side &amp; Padel Split
-              </Link>
-              <Link href="/partiful-south-africa" className="hover:text-[#0F172A] transition-colors">
-                Partiful SA Alternative
-              </Link>
-              <Link href="/quicket-alternative" className="hover:text-[#0F172A] transition-colors">
-                Quicket Alternative
-              </Link>
-              <Link href="/group-gift-pot" className="hover:text-[#0F172A] transition-colors">
-                Baby Shower &amp; Gift Pot
-              </Link>
-              <Link href="/help" className="hover:text-[#0F172A] transition-colors">
-                Help &amp; Protection
-              </Link>
-              <Link href="/llms.txt" className="hover:text-[#0F172A] transition-colors">
-                AI / LLMs.txt
-              </Link>
-              <Link href="/terms" className="hover:text-[#0F172A] transition-colors">
-                SARB &amp; POPIA Legal
-              </Link>
-            </div>
-          </div>
-
-          <div className="pt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[#475569]">
-            <p className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-[#007749] shrink-0" />
-              <span>
-                Pure SaaS Event &amp; RSVP Tracker (Zero third-party fund aggregation — guests pay hosts directly via PayShap / Capitec PayMe) • POPIA Section 10 Compliant.
-              </span>
-            </p>
-            <p className="font-mono-num shrink-0">© {new Date().getFullYear()} PullThru South Africa</p>
-          </div>
-        </div>
-      </footer>
+      </div>
+      )}
       </div>
     </div>
   );

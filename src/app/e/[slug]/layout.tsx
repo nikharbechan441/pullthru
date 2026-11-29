@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getEventBySlug } from "@/lib/store";
 import { formatZar } from "@/lib/fees";
+import { formatSaEventDate } from "@/lib/dateFormat";
 
 export async function generateMetadata({
   params,
@@ -34,28 +35,21 @@ export async function generateMetadata({
   const priceTag =
     !event || event.mode === "free" || event.price_zar === 0
       ? "Free RSVP"
+      : event.hide_amounts_on_wall
+      ? "Dignity Pot"
       : event.mode === "pot"
       ? `From ${formatZar(event.min_pot_contribution_zar || 15)}`
       : event.mode === "tiered"
       ? `From ${formatZar(minTierPrice)}`
       : formatZar(event.price_zar);
 
-  const statusTag = !event
-    ? "Lock in your spot"
-    : event.mode === "pot"
-    ? event.hide_amounts_on_wall
-      ? `${lockedSpots} Contributed • Dignity Pot`
-      : `${formatZar(totalRaisedZar)}${
-          event.target_pot_zar ? ` / ${formatZar(event.target_pot_zar)}` : ""
-        } Raised`
-    : event.max_spots
-    ? `${lockedSpots}/${event.max_spots} Spots Locked`
-    : `${lockedSpots} Going`;
+  const lockedTag = event?.max_spots
+    ? `${lockedSpots}/${event.max_spots} Locked`
+    : `${lockedSpots} Locked`;
 
-  const ogTitle = `${baseTitle} (${statusTag} • ${priceTag})`;
-  const ogDescription = event
-    ? `Hosted by ${event.host_name} • ${event.event_date} • ${event.location_name}. Lock in your spot in 25s via Direct PayShap or Capitec PayMe (R0 Guest Fee).`
-    : "Lock in your spot in 25 seconds via Direct PayShap or Capitec PayMe (R0 Guest Fee) on PullThru.";
+  const ogTitle = `🔥 ${lockedTag} • ${baseTitle} (${priceTag})`;
+  const ogDescription =
+    "Tap to claim your spot, see who's pulling through & Bring-'n-Bak list. R0 guest fees via PayShap.";
 
   return {
     title: `${baseTitle} — PullThru`,
@@ -69,9 +63,9 @@ export async function generateMetadata({
       type: "website",
       images: [
         {
-          url: "/feature-graphic.png",
-          width: 1024,
-          height: 500,
+          url: "https://pullthru.co.za/og-card-1200x630.png",
+          width: 1200,
+          height: 630,
           type: "image/png",
           alt: ogTitle,
         },
@@ -81,7 +75,7 @@ export async function generateMetadata({
       card: "summary_large_image",
       title: ogTitle,
       description: ogDescription,
-      images: ["/feature-graphic.png"],
+      images: ["https://pullthru.co.za/og-card-1200x630.png"],
     },
     robots: {
       index: false,

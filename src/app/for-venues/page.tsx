@@ -3,6 +3,12 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import { useIsPlayApp } from "@/lib/playTwa";
+import {
+  buildVenueEmbedSnippet,
+  clampVenuePrice,
+  clampVenueSpots,
+} from "@/lib/venueEmbed";
 import {
   CheckCircle2,
   Copy,
@@ -74,22 +80,50 @@ export default function ForVenuesPage() {
   const [copiedSnippet, setCopiedSnippet] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedEmbed, setCopiedEmbed] = useState(false);
+  const isPlayApp = useIsPlayApp();
+  const [venuePassTier, setVenuePassTier] = useState<"r299" | "r2990">("r299");
+  const [venueCheckoutLoading, setVenueCheckoutLoading] = useState(false);
+  const [venueCheckoutError, setVenueCheckoutError] = useState<string | null>(null);
+
+  const handleStartVenueProCheckout = async () => {
+    setVenueCheckoutLoading(true);
+    setVenueCheckoutError(null);
+    try {
+      const res = await fetch("/api/yoco/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "host_pass",
+          slug: "for-venues",
+          tierId: venuePassTier,
+          venueName: cleanVenue,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.redirectUrl) {
+        throw new Error(data?.error || "Could not start Venue Pro checkout.");
+      }
+      window.location.href = data.redirectUrl;
+    } catch (err) {
+      setVenueCheckoutLoading(false);
+      setVenueCheckoutError(
+        err instanceof Error ? err.message : "Could not launch Yoco checkout."
+      );
+    }
+  };
 
   const cleanVenue = venueName.trim() || "Your Venue";
+  const clampedPrice = clampVenuePrice(defaultPrice || 100);
+  const clampedSpots = clampVenueSpots(defaultSpots || 10);
   const prefilledUrl = `https://pullthru.co.za/create?venue=${encodeURIComponent(
     cleanVenue
-  )}&price=${Math.max(15, defaultPrice || 100)}&spots=${Math.max(
-    2,
-    defaultSpots || 10
-  )}`;
+  )}&price=${clampedPrice}&spots=${clampedSpots}`;
 
-  const htmlBadgeSnippet = `<!-- PullThru Group Deposit Split Helper for ${cleanVenue} -->
-<div style="margin:16px 0;padding:14px 18px;border:1px solid #007749;border-radius:12px;background:#FAF8F5;font-family:system-ui,-apple-system,sans-serif;font-size:14px;color:#0F172A;">
-  <strong>Splitting your ${cleanVenue} booking with a group?</strong> Collect everyone's R${Math.max(
-    15,
-    defaultPrice || 100
-  )} share on WhatsApp in 15 seconds via PayShap, Capitec PayMe, or card using <a href="${prefilledUrl}" target="_blank" rel="noopener" style="color:#007749;font-weight:700;text-decoration:underline;">PullThru South Africa (Free WhatsApp Group Kitty Link)</a>.
-</div>`;
+  const htmlBadgeSnippet = buildVenueEmbedSnippet(
+    venueName,
+    clampedPrice,
+    clampedSpots
+  );
 
   const handleCopyEmbed = async () => {
     try {
@@ -107,7 +141,7 @@ export default function ForVenuesPage() {
   )} per person from your ${Math.max(
     2,
     defaultSpots || 10
-  )} guests via PayShap, Capitec Pay, or card so you can confirm your deposit on time:\n${prefilledUrl}`;
+  )} guests via Direct PayShap or Capitec PayMe (R0 fee) so you can confirm your deposit on time:\n${prefilledUrl}`;
 
   const handleCopySnippet = async () => {
     try {
@@ -130,7 +164,7 @@ export default function ForVenuesPage() {
   };
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#FAF8F5] text-[#0F172A]">
+    <div className="min-h-screen overflow-x-clip bg-[#FAF8F5] text-[#0F172A]">
       <Navbar />
 
       <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
@@ -156,10 +190,10 @@ export default function ForVenuesPage() {
             <div className="rounded-2xl border border-[#E6E2D8] bg-[#FAF8F5] p-4">
               <div className="flex items-center gap-2 text-sm font-extrabold text-[#007749]">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>R0 Cost to Your Venue</span>
+                <span>R0 Commission Forever</span>
               </div>
               <p className="mt-1 text-xs text-[#475569] leading-relaxed">
-                Zero commission deducted from your rates. Any small R1–R2 split fee is covered by the guests chipping in.
+                Zero percentage commission on your bookings. Standard 1–30 spot guest split links are R0 free forever for both venues and players.
               </p>
             </div>
 
@@ -352,7 +386,7 @@ export default function ForVenuesPage() {
         {/* How Venues Use PullThru in 3 Steps */}
         <section className="mt-8 rounded-3xl border border-[#E6E2D8] bg-white p-6 sm:p-8 shadow-xs">
           <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#0F172A]">
-            Why 90+ South African Activity, Hospitality &amp; Sports Venues Share PullThru With Group Enquiries
+            How South African Activity, Hospitality &amp; Sports Venues Use PullThru for Group Enquiries
           </h2>
           <div className="mt-5 grid grid-cols-1 md:grid-cols-3 gap-5">
             <div className="rounded-2xl border border-[#E6E2D8] bg-[#FAF8F5] p-5">
@@ -375,7 +409,7 @@ export default function ForVenuesPage() {
                 Organiser Collects on WhatsApp in Hours
               </h3>
               <p className="mt-1.5 text-xs text-[#475569] leading-relaxed">
-                The organiser drops their PullThru link into their WhatsApp group. Every friend locks in their spot and pays via PayShap, Capitec PayMe, Apple Pay, or card.
+                The organiser drops their PullThru link into their WhatsApp group. Every friend locks in their spot directly via PayShap, Capitec PayMe, or Instant EFT with R0 fees.
               </p>
             </div>
 
@@ -453,6 +487,129 @@ export default function ForVenuesPage() {
           <pre className="mt-4 overflow-x-auto rounded-2xl border border-[#E6E2D8] bg-[#FAF8F5] p-4 font-mono text-[11px] text-[#0F172A]">
             {htmlBadgeSnippet}
           </pre>
+        </section>
+
+        {/* Venue Free vs Venue Pro B2B Plans */}
+        <section className="mt-8 rounded-3xl border border-[#E6E2D8] bg-white p-6 sm:p-8 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="text-xs font-extrabold uppercase tracking-wider text-[#007749]">
+                🇿🇦 Pure SaaS Venue Licensing (0% Booking Commission)
+              </span>
+              <h2 className="font-display mt-1 text-xl sm:text-2xl font-extrabold text-[#0F172A]">
+                Start Free for 1–30 Spots — Upgrade to Venue Pro for Multi-Court &amp; League Automation
+              </h2>
+            </div>
+          </div>
+
+          <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="rounded-2xl border border-[#E6E2D8] bg-[#FAF8F5] p-6 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-black text-[#0F172A]">Venue Free Helper</span>
+                  <span className="font-mono-num rounded-full bg-white border border-[#E6E2D8] px-3 py-0.5 text-xs font-black text-[#007749]">
+                    R0 / forever
+                  </span>
+                </div>
+                <p className="mt-2 text-xs text-[#475569] leading-relaxed">
+                  Share pre-filled group split links on quotes and WhatsApp enquiries for up to 30 spots per event with R0 guest fees.
+                </p>
+                <ul className="mt-4 space-y-1.5 text-xs text-[#0F172A]">
+                  <li>✓ Pre-filled quote &amp; HTML snippet generator</li>
+                  <li>✓ Up to 30 players/guests per booking link free</li>
+                  <li>✓ Direct organiser-to-venue lump-sum settlement</li>
+                </ul>
+              </div>
+              <a
+                href="#venue-generator"
+                onClick={(e) => {
+                  e.preventDefault();
+                  window.scrollTo({ top: 380, behavior: "smooth" });
+                }}
+                className="mt-5 inline-flex items-center justify-center gap-2 rounded-full border border-[#0F172A] bg-white px-5 py-2.5 text-xs font-extrabold text-[#0F172A] hover:bg-slate-50 transition"
+              >
+                <span>Use Free Venue Generator Above ↑</span>
+              </a>
+            </div>
+
+            <div className="rounded-2xl border-2 border-[#007749] bg-emerald-50/40 p-6 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-black text-[#0F172A]">Venue Pro Hub</span>
+                  {!isPlayApp && (
+                    <div className="flex items-center gap-1 rounded-full bg-white border border-[#E6E2D8] p-0.5 text-[11px] font-bold">
+                      <button
+                        type="button"
+                        onClick={() => setVenuePassTier("r299")}
+                        className={`rounded-full px-2.5 py-0.5 transition ${
+                          venuePassTier === "r299" ? "bg-[#007749] text-white" : "text-[#475569]"
+                        }`}
+                      >
+                        R299/mo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setVenuePassTier("r2990")}
+                        className={`rounded-full px-2.5 py-0.5 transition ${
+                          venuePassTier === "r2990" ? "bg-[#007749] text-white" : "text-[#475569]"
+                        }`}
+                      >
+                        R2,990/yr
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <p className="mt-2 text-xs text-[#475569] leading-relaxed">
+                  Built for South African Padel Clubs, 5-a-Side Arenas &amp; Group Booking Desks running weekly court bookings, leagues &amp; corporate group events.
+                </p>
+                <div className="mt-3 rounded-xl border border-[#007749]/25 bg-white px-3 py-2 text-[11px] font-bold text-[#007749]">
+                  🎁 14-day free trial • Guarantee: Save 1 no-show booking (R800+) or pay R0
+                </div>
+                <ul className="mt-4 space-y-1.5 text-xs text-[#0F172A]">
+                  <li>✓ Branded club hub (<code className="text-[11px] bg-white px-1 rounded">/v/club-slug</code>) &amp; ad-free booking walls</li>
+                  <li>✓ Unlimited active booking links (any group size)</li>
+                  <li>✓ Weekly recurring court &amp; league 1-tap cloning</li>
+                  <li>✓ Automated deposit-deadline nudges before kickoff</li>
+                  <li>✓ 1-Click CSV participant &amp; POP reconciliation exports</li>
+                </ul>
+              </div>
+
+              <div className="mt-5 space-y-2">
+                {venueCheckoutError && (
+                  <p className="text-xs font-bold text-rose-700">{venueCheckoutError}</p>
+                )}
+                {isPlayApp ? (
+                  <p className="rounded-2xl border border-[#E6E2D8] bg-white px-4 py-3 text-xs font-semibold text-[#475569] text-center">
+                    Pro &amp; Venue plans are managed in your web browser.
+                  </p>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={venueCheckoutLoading}
+                      onClick={handleStartVenueProCheckout}
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#007749] px-5 py-3 text-xs font-extrabold text-white shadow-sm hover:bg-[#005F3A] disabled:opacity-60 transition cursor-pointer"
+                    >
+                      <Zap className="h-3.5 w-3.5 text-[#FFB81C]" />
+                      <span>
+                        {venueCheckoutLoading
+                          ? "Opening Yoco Checkout..."
+                          : `Start 14-Day Trial — Venue Pro (${venuePassTier === "r299" ? "R299/mo" : "R2,990/yr"}) →`}
+                      </span>
+                    </button>
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(quoteSnippetText)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-[#007749]/40 bg-white px-5 py-2.5 text-xs font-extrabold text-[#007749] hover:bg-emerald-50 transition"
+                    >
+                      <span>📲 Test on My WhatsApp</span>
+                    </a>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
         </section>
       </main>
     </div>

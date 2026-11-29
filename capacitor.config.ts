@@ -5,8 +5,7 @@
  * Strategy:
  * - Guests clicking a WhatsApp link open `https://pullthru.co.za/e/[slug]` (or Android App Links
  *   if they have the Google Play Store app installed).
- * - Hosts & regular users download the official Android app from the Google Play Store
- *   ($25 one-time Google Play Console fee), while iOS App Store ($99/yr) can be added once traction scales.
+ * - Hosts & regular users download the official Android app from the Google Play Store.
  */
 
 const capacitorConfig = {
@@ -14,15 +13,12 @@ const capacitorConfig = {
   appName: "PullThru",
   webDir: "public",
   server: {
-    url: process.env.CAPACITOR_SERVER_URL || "https://pullthru.co.za",
+    url: process.env.CAPACITOR_SERVER_URL || "https://pullthru.co.za/?source=play_twa",
     cleartext: process.env.NODE_ENV === "development",
-    errorPath: "/offline.html",
+    errorPath: "offline.html",
     allowNavigation: [
       "pullthru.co.za",
       "*.pullthru.co.za",
-      "checkout.paystack.com",
-      "*.paystack.co",
-      "*.ozow.com",
     ],
   },
   android: {
@@ -30,17 +26,12 @@ const capacitorConfig = {
     allowMixedContent: false,
     captureInput: true,
     webContentsDebuggingEnabled: false,
+    appendUserAgent: "PullThruAndroidApp",
   },
   plugins: {
-    SplashScreen: {
-      launchShowDuration: 1200,
-      backgroundColor: "#FAF8F5",
-      androidScaleType: "CENTER_CROP",
-      showSpinner: false,
-    },
-    StatusBar: {
-      style: "DARK",
-      backgroundColor: "#007749",
+    SystemBars: {
+      insetsHandling: "css",
+      style: "LIGHT",
     },
   },
 };

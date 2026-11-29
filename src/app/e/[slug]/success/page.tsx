@@ -7,6 +7,9 @@ import Navbar, { SouthAfricaFlagSvg } from "@/components/Navbar";
 import TastefulAdSlot from "@/components/TastefulAdSlot";
 import { calculateCheckoutSplit, formatZar, normalizeSaPhone } from "@/lib/fees";
 import { BANTER_BADGES, deriveGatePin } from "@/lib/compliance";
+import { formatSaEventDate } from "@/lib/dateFormat";
+import { useIsPlayApp } from "@/lib/playTwa";
+import { PLAY_STORE_URL } from "@/lib/playStoreConfig";
 import { EventItem, GuestRsvp, Order } from "@/types/database";
 import {
   CheckCircle2,
@@ -83,12 +86,38 @@ function DeterministicPassQrSvg({ seed }: { seed: string }) {
 function SuccessReceiptContent() {
   const params = useParams();
   const searchParams = useSearchParams();
+  const isPlayApp = useIsPlayApp();
   const slug = typeof params?.slug === "string" ? params.slug : "";
   const refParam = searchParams.get("ref") || "";
   const rsvpIdParam = searchParams.get("rsvpId") || "";
-  const swapTokenParam = searchParams.get("swapToken") || "";
+  const legacyQuerySwapToken = searchParams.get("swapToken") || "";
+  const [incomingSwapToken, setIncomingSwapToken] = useState<string>(legacyQuerySwapToken);
+  const [isAndroidWeb, setIsAndroidWeb] = useState<boolean>(false);
+  const swapTokenParam = incomingSwapToken;
   const companyNameParam = searchParams.get("companyName") || "";
   const companyVatParam = searchParams.get("companyVat") || "";
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setIsAndroidWeb(/android/i.test(navigator.userAgent || ""));
+    const hashMatch = window.location.hash.match(/(?:^#|&)swap=([^&]+)/i);
+    const hashToken = hashMatch ? decodeURIComponent(hashMatch[1]) : "";
+    const resolved = hashToken || legacyQuerySwapToken;
+    if (resolved) {
+      setIncomingSwapToken(resolved);
+      // Immediately strip #swap= or ?swapToken= from URL so it never leaks in browser history or Referer
+      try {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete("swapToken");
+        if (cleanUrl.hash && /swap=/i.test(cleanUrl.hash)) {
+          cleanUrl.hash = "";
+        }
+        window.history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search);
+      } catch {
+        // ignore
+      }
+    }
+  }, [legacyQuerySwapToken]);
 
   const [storedCorpInvoice, setStoredCorpInvoice] = useState<{
     companyName?: string;
@@ -469,7 +498,7 @@ function SuccessReceiptContent() {
 
   const personalPassMessage =
     `🎟️ *MY PRIVATE PULLTHRU PASS — ${(event?.title || "EVENT").toUpperCase()}*\n` +
-    `📍 ${event?.location_name || "Venue"} • 🗓️ ${event?.event_date || "Date"}\n` +
+    `📍 ${event?.location_name || "Venue"} • 🗓️ ${formatSaEventDate(event?.event_date, { fallback: "Date" })}\n` +
     (event?.secret_location_pin
       ? `🔑 *Secret Gate / Boom PIN:* ${event.secret_location_pin}\n`
       : "") +
@@ -494,11 +523,29 @@ function SuccessReceiptContent() {
       )}`
     : `https://wa.me/?text=${encodeURIComponent(personalPassMessage)}`;
 
+  // Trigger Google Play In-App Review strictly after a confirmed pass loads inside the Android TWA (never on cold open)
+  useEffect(() => {
+    if (!isPlayApp || !rsvp || typeof window === "undefined") return;
+    if (rsvp.status !== "locked_paid" && rsvp.status !== "going_free") return;
+    try {
+      if (window.sessionStorage.getItem("pullthru_review_prompted") === "1") return;
+      const nativeWin = window as unknown as {
+        PullThruNativeReview?: { requestInAppReview?: () => void };
+      };
+      if (typeof nativeWin.PullThruNativeReview?.requestInAppReview === "function") {
+        window.sessionStorage.setItem("pullthru_review_prompted", "1");
+        nativeWin.PullThruNativeReview.requestInAppReview();
+      }
+    } catch {
+      // ignore storage/bridge errors
+    }
+  }, [isPlayApp, rsvp]);
+
   const effectiveSwapToken = swapTokenInput || rsvp?.swap_token || "";
   const swapUrl = rsvp
     ? `${appOrigin}/e/${slug}/success?ref=${encodeURIComponent(
         receiptRef
-      )}&rsvpId=${encodeURIComponent(rsvp.id)}&swapToken=${encodeURIComponent(
+      )}&rsvpId=${encodeURIComponent(rsvp.id)}#swap=${encodeURIComponent(
         effectiveSwapToken
       )}`
     : "";
@@ -593,7 +640,7 @@ function SuccessReceiptContent() {
 
   const swapWhatsappMessage =
     `🔄 *Howzit! Take my spot for ${event?.title || "the session"}!* 🇿🇦\n` +
-    `I have a locked spot on ${event?.event_date || "the day"} at ${
+    `I have a locked spot on ${formatSaEventDate(event?.event_date, { fallback: "the day" })} at ${
       event?.location_name || "the venue"
     }, but I can no longer make it.\n\n` +
     (spotPriceFormatted
@@ -618,7 +665,7 @@ function SuccessReceiptContent() {
     const token = swapTokenInput || rsvp.swap_token || "";
     const url = `${window.location.origin}/e/${slug}/success?ref=${encodeURIComponent(
       receiptRef
-    )}&rsvpId=${encodeURIComponent(rsvp.id)}&swapToken=${encodeURIComponent(
+    )}&rsvpId=${encodeURIComponent(rsvp.id)}#swap=${encodeURIComponent(
       token
     )}`;
     navigator.clipboard.writeText(url);
@@ -720,8 +767,8 @@ function SuccessReceiptContent() {
             }
             const nextUrl = new URL(window.location.href);
             nextUrl.searchParams.set("rsvpId", updatedRsvp.id);
-            nextUrl.searchParams.set("swapToken", updatedRsvp.swap_token);
-            window.history.replaceState({}, "", nextUrl.toString());
+            nextUrl.searchParams.delete("swapToken");
+            window.history.replaceState({}, "", nextUrl.pathname + nextUrl.search);
           } catch {
             // ignore storage errors
           }
@@ -797,19 +844,9 @@ function SuccessReceiptContent() {
     );
   }
 
-  const formattedDate = (() => {
-    if (!event.event_date) return "Upcoming Session";
-    const parsed = new Date(event.event_date);
-    if (isNaN(parsed.getTime())) return event.event_date;
-    return parsed.toLocaleDateString("en-ZA", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  })();
+  const formattedDate = formatSaEventDate(event.event_date, {
+    fallback: "Upcoming Session",
+  });
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#0F172A] pb-16">
@@ -833,8 +870,25 @@ function SuccessReceiptContent() {
           </span>
         </div>
 
-        {/* Spot-Swap Claim Callout Banner when swapToken is in URL */}
-        {Boolean(swapTokenParam && rsvp && rsvp.status !== "refunded") && (
+        {/* Spot-Swap Claim Callout Banner when swapToken is in URL for a recipient (never the original buyer) */}
+        {Boolean(
+          swapTokenParam &&
+            rsvp &&
+            rsvp.status !== "refunded" &&
+            !(
+              typeof window !== "undefined" &&
+              (() => {
+                try {
+                  const map = JSON.parse(
+                    window.localStorage.getItem("pullthru_swap_tokens") || "{}"
+                  );
+                  return Boolean(map?.[rsvp.id]);
+                } catch {
+                  return false;
+                }
+              })()
+            )
+        ) && (
           <div className="mb-5 rounded-3xl border-2 border-[#007749] bg-gradient-to-r from-emerald-50 via-teal-50 to-white p-4 sm:p-5 shadow-md">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
@@ -964,11 +1018,12 @@ function SuccessReceiptContent() {
                 </span>
               </div>
               <div className="flex items-center gap-2.5 font-mono-num text-[11px] font-bold">
-                {gatePinCode && (
-                  <span className="rounded-lg border border-[#007749]/30 bg-white px-2.5 py-0.5 text-[#007749]">
-                    🔑 Gate PIN: #{gatePinCode}
-                  </span>
-                )}
+                {gatePinCode &&
+                  (rsvp?.status === "locked_paid" || Boolean(rsvp?.checked_in)) && (
+                    <span className="rounded-lg border border-[#007749]/30 bg-white px-2.5 py-0.5 text-[#007749]">
+                      🔑 Gate PIN: #{gatePinCode}
+                    </span>
+                  )}
                 {liveSastTime && (
                   <span className="text-[#475569]">SAST {liveSastTime}</span>
                 )}
@@ -1502,7 +1557,7 @@ function SuccessReceiptContent() {
               <section className="rounded-3xl border border-[#E6E2D8] bg-white p-5 sm:p-6 shadow-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[#007749]/10 px-3 py-1 text-[11px] font-bold text-[#007749]">
-                    🛡️ PullThru Buyer Protection
+                    🛡️ How Direct Pay Works
                   </span>
                   <Link
                     href="/help"
@@ -1571,7 +1626,30 @@ function SuccessReceiptContent() {
               </section>
             )}
 
-            {/* ⚡ HOST YOUR OWN PULLTHRU EVENT IN 25S + LIVE EVENT WALL QUICK SUMMARY */}
+            {/* ⚡ VIRAL GUEST-TO-HOST HANDOFF CARD + CLONE EVENT IN 15S */}
+            {(rsvp || order || refParam) && (
+              <Link
+                href={
+                  (rsvp?.guest_name || order?.buyer_name || "").trim()
+                    ? `/create?host=${encodeURIComponent((rsvp?.guest_name || order?.buyer_name || "").trim())}`
+                    : "/create"
+                }
+                className="block rounded-3xl border-2 border-[#007749] bg-gradient-to-br from-[#007749] to-[#005232] p-5 sm:p-6 text-white shadow-md hover:shadow-lg transition"
+              >
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FFB81C]">
+                    <Zap className="h-3.5 w-3.5" />
+                    <span>15-Second Link Builder</span>
+                  </span>
+                  <ArrowUpRight className="h-4 w-4 text-[#FFB81C]" />
+                </div>
+                <p className="font-display text-base sm:text-lg font-extrabold leading-snug">
+                  Spot locked ✅ - Organising a Dezemba braai, padel game, or NYE jol? Spin up your free WhatsApp link in 15 seconds →
+                </p>
+              </Link>
+            )}
+
+            {/* ⚡ HOST YOUR OWN PULLTHRU EVENT IN 15S + LIVE EVENT WALL QUICK SUMMARY */}
             <section className="rounded-3xl border border-[#E6E2D8] bg-[#F3F0EA] p-5 sm:p-6 shadow-xs">
               {/* Live Event Wall Quick Summary Pill Box */}
               <div className="mb-4 rounded-2xl border border-[#E6E2D8] bg-white p-4">
@@ -1612,7 +1690,7 @@ function SuccessReceiptContent() {
                 </span>
               </div>
               <h3 className="font-display text-lg font-extrabold text-[#0F172A]">
-                ⚡ Loved this? Clone {event.title} in 10s
+                ⚡ Loved this? Clone {event.title} in 15s
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
                 Running the next game, braai, or trip? Clone this exact event setup with all tiers, Bring-&apos;n-Bak items, and rules already pre-filled. You get 100% payout to your SA bank account with zero shortfall!
@@ -1623,16 +1701,41 @@ function SuccessReceiptContent() {
                   className="flex w-full items-center justify-center gap-2 rounded-full bg-[#007749] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#005F3A]"
                 >
                   <Zap className="h-3.5 w-3.5 text-[#FFB81C]" />
-                  <span>Clone This Setup (10s)</span>
+                  <span>Clone This Setup (15s)</span>
                 </Link>
                 <Link
-                  href="/create"
+                  href={rsvp?.guest_name ? `/create?host=${encodeURIComponent(rsvp.guest_name)}` : "/create"}
                   className="flex w-full items-center justify-center gap-2 rounded-full border border-[#E6E2D8] bg-white px-4 py-2.5 text-xs font-bold text-[#0F172A] hover:border-[#007749] transition"
                 >
-                  <span>New Blank Event</span>
+                  <span>Start Fresh (15s)</span>
                 </Link>
               </div>
             </section>
+
+            {/* Android-Only Post-Completion Play Store Install Bridge (Guests never need an app) */}
+            {!isPlayApp && isAndroidWeb && (
+              <section className="rounded-3xl border border-[#007749]/30 bg-emerald-50/70 p-4 sm:p-5 shadow-xs">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-extrabold text-[#0F172A]">
+                      📱 Host weekly games or braais? Get the PullThru Android app on Google Play
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#475569]">
+                      No app needed for guests — install the Android app for 1-tap weekly roll-calls and host tracking.
+                    </p>
+                  </div>
+                  <a
+                    href={PLAY_STORE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-[#007749] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#005F3A] transition"
+                  >
+                    <Smartphone className="h-3.5 w-3.5" />
+                    <span>Get on Google Play →</span>
+                  </a>
+                </div>
+              </section>
+            )}
 
             {/* Post-RSVP Tasteful AdSense Slot (Strict Exclusion: Never on Dignity/Gift Pots or Pro Boosted / Club Pass events) */}
             {event.mode !== "pot" && !event.is_pro_boosted && (

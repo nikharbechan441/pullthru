@@ -59,6 +59,12 @@ export function sanitizeTelemetryString(raw: unknown, maxLen = 500): string {
       /(hostToken|swapToken|host_secret_token|swap_token|Authorization|Bearer)([=:\s]+)[A-Za-z0-9_\-.]+/gi,
       "$1$2[REDACTED_TOKEN]"
     )
+    // Redact bare host_ / swap- secret tokens anywhere in stack or message
+    .replace(/\b(host_[A-Za-z0-9_-]{8,}|swap-[A-Za-z0-9_-]{8,})\b/g, "[REDACTED_TOKEN]")
+    // Strip URL query strings and hash fragments (preserving [REDACTED_TOKEN] marker if secrets were present)
+    .replace(/(https?:\/\/[^\s?#]+|\/[A-Za-z0-9/_-]+)[?#]([^\s"'\])}]*)/gi, (_m, base, tail) =>
+      String(tail).includes("[REDACTED_TOKEN]") ? `${base}?[REDACTED_TOKEN]` : base
+    )
     // Redact email addresses
     .replace(
       /\b([a-zA-Z0-9._%+-])[a-zA-Z0-9._%+-]*@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})\b/g,
@@ -195,7 +201,8 @@ export async function reportClientError(
   if (typeof window === "undefined") return false;
   try {
     const type = input.type || "window_error";
-    const route = input.route || window.location?.pathname || "/";
+    const rawRoute = input.route || window.location?.pathname || "/";
+    const route = rawRoute.split(/[?#]/)[0] || "/";
     const cleanMsg = sanitizeTelemetryString(input.message, 300);
     if (!cleanMsg) return false;
 

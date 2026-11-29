@@ -2,7 +2,9 @@
 
 import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
+import Navbar from "@/components/Navbar";
 import TastefulAdSlot from "@/components/TastefulAdSlot";
+import { useIsPlayApp } from "@/lib/playTwa";
 import {
   Flame,
   Users,
@@ -39,7 +41,7 @@ const BRAAI_STYLES: BraaiStyleConfig[] = [
     label: "🥩 Classic Chops, Wors & Sosaties",
     tagline: "Traditional Mzansi bring-and-braai or Saturday squad kitty",
     defaultPerPersonZar: 140,
-    worsGramsPerPerson: 180,
+    worsGramsPerPerson: 200,
     chopsGramsPerPerson: 220,
     sosatiesPerPerson: 1.5,
     rollsOrLoavesDivisor: 4,
@@ -134,7 +136,7 @@ const braaiJsonLd = {
           name: "How much braai meat, charcoal, and ice do I need per person in South Africa?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "For a standard South African braai, allow 400g to 500g of uncooked bone-in meat per adult (180g boerewors + 220g lamb/pork chops + 1–2 chicken sosaties), 1x 4kg bag of ice per 3 guests, 1x 4kg bag of briquettes/charcoal per 5–6 guests, and 1 garlic loaf per 4 guests. For 12 guests, that equals 2.0kg boerewors, 2.5kg chops, 18 sosaties, 4x 4kg bags of ice, and 2x 4kg bags of briquettes.",
+            text: "For a standard South African braai, allow ~560g of uncooked bone-in meat per adult (200g boerewors + 220g lamb/pork chops + 140g chicken sosaties), 1x 4kg bag of ice per 3 guests, 1x 4kg bag of briquettes/charcoal per 5–6 guests, and 1 garlic loaf per 4 guests. For 12 guests, that equals 2.4kg boerewors (3x 800g coils), 2.6kg chops, 1.7kg sosaties (18 skewers, 6.7kg total meat), 4x 4kg bags of ice, and 2x 4kg bags of briquettes.",
           },
         },
         {
@@ -151,6 +153,7 @@ const braaiJsonLd = {
 };
 
 export default function BraaiCalculatorPage() {
+  const isPlayApp = useIsPlayApp();
   const [guests, setGuests] = useState<number>(12);
   const [styleId, setStyleId] = useState<BraaiStyleId>("classic");
   const [customPriceZar, setCustomPriceZar] = useState<number | null>(null);
@@ -193,10 +196,11 @@ export default function BraaiCalculatorPage() {
     setCustomPriceZar(null);
   };
 
-  // Exact South African quantities
+  // Exact South African quantities (unified single formula: 200g wors + 220g chops + 140g sosaties = ~560g/head classic)
   const calc = useMemo(() => {
-    const worsKg = Math.max(0.5, Math.round(((guests * activeStyle.worsGramsPerPerson) / 1000) * 2) / 2);
-    const chopsKg = Math.max(1.0, Math.round(((guests * activeStyle.chopsGramsPerPerson) / 1000) * 2) / 2);
+    const worsKg = +((guests * activeStyle.worsGramsPerPerson) / 1000).toFixed(1);
+    const chopsKg = +((guests * activeStyle.chopsGramsPerPerson) / 1000).toFixed(1);
+    const sosatiesKg = activeStyle.sosatiesPerPerson > 0 ? +(guests * 0.14).toFixed(1) : 0;
     const sosatieCount = Math.ceil(guests * activeStyle.sosatiesPerPerson);
     const garlicLoaves = Math.max(2, Math.ceil(guests / activeStyle.rollsOrLoavesDivisor));
     const saladTubs = Math.max(1, Math.ceil(guests / 6));
@@ -204,7 +208,7 @@ export default function BraaiCalculatorPage() {
     const charcoalBags4kg = Math.max(2, Math.ceil(guests / activeStyle.briquettesGuestsPerBag));
     const firelightersBoxes = Math.max(1, Math.ceil(charcoalBags4kg / 3));
 
-    const totalMeatKg = +(worsKg + chopsKg + (sosatieCount * 0.12)).toFixed(1);
+    const totalMeatKg = +(worsKg + chopsKg + sosatiesKg).toFixed(1);
     const totalPotZar = guests * perPersonZar;
 
     // Build Bring-'n-Bak checklist items for 1-click hydration into /create
@@ -310,57 +314,30 @@ export default function BraaiCalculatorPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(braaiJsonLd) }}
       />
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-30 border-b border-stone-800/80 bg-[#0D0A08]/90 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-stone-950 font-black text-base shadow-md shadow-amber-500/20">
-              P
-            </div>
-            <div>
-              <span className="font-extrabold tracking-tight text-white text-base">
-                PullThru
-              </span>
-              <span className="hidden sm:inline-block ml-2 text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                Free SA Braai Tool
-              </span>
-            </div>
-          </Link>
-
-          <div className="flex items-center gap-2.5">
-            <Link
-              href="/e/bokke-test-spitbraai"
-              className="text-xs font-bold text-stone-300 hover:text-white px-3 py-2 rounded-xl border border-stone-800 hover:border-stone-700 transition"
-            >
-              👀 Live Braai Demo
-            </Link>
-            <Link
-              href={createHref}
-              className="text-xs font-extrabold bg-amber-500 hover:bg-amber-400 text-stone-950 px-3.5 py-2 rounded-xl transition shadow-sm"
-            >
-              ⚡ Start Kitty Link
-            </Link>
-          </div>
-        </div>
-      </header>
+      {/* Shared Top Navbar */}
+      <Navbar />
 
       {/* Hero Header */}
-      <section className="max-w-5xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12 pb-6">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-bold mb-4">
-          <Flame className="w-3.5 h-3.5 text-amber-400" />
-          <span>Mzansi Braai Meat, Charcoal, Ice & Kitty Split Calculator</span>
-        </div>
+      <section className={`max-w-5xl mx-auto px-4 sm:px-6 ${isPlayApp ? "pt-3 pb-3" : "pt-8 sm:pt-12 pb-6"}`}>
+        {!isPlayApp && (
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-bold mb-4">
+            <Flame className="w-3.5 h-3.5 text-amber-400" />
+            <span>Mzansi Braai Meat, Charcoal, Ice & Kitty Split Calculator</span>
+          </div>
+        )}
 
-        <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white leading-[1.1]">
+        <h1 className={`${isPlayApp ? "text-xl sm:text-4xl" : "text-3xl sm:text-5xl"} font-black tracking-tight text-white leading-[1.1]`}>
           How much meat, charcoal &amp; ice do you{" "}
           <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-orange-400 to-emerald-400">
             actually need?
           </span>
         </h1>
-        <p className="mt-3 text-sm sm:text-base text-stone-400 max-w-2xl leading-relaxed">
-          Slide your squad headcount below to calculate exact South African butchery weights (boerewors, chops, sosaties), 4kg bags of ice, briquettes, and per-person Rand split — then turn it into a live{" "}
-          <strong className="text-stone-200">WhatsApp Kitty + Bring-&apos;n-Bak checklist link</strong> in 1 tap.
-        </p>
+        {!isPlayApp && (
+          <p className="mt-3 text-sm sm:text-base text-stone-400 max-w-2xl leading-relaxed">
+            Slide your squad headcount below to calculate exact South African butchery weights (boerewors, chops, sosaties), 4kg bags of ice, briquettes, and per-person Rand split — then turn it into a live{" "}
+            <strong className="text-stone-200">WhatsApp Kitty + Bring-&apos;n-Bak checklist link</strong> in 1 tap.
+          </p>
+        )}
       </section>
 
       {/* Interactive Calculator Grid */}
@@ -540,11 +517,11 @@ export default function BraaiCalculatorPage() {
                   Stop fronting R{calc.totalPotZar.toLocaleString("en-ZA")} at the butchery on Friday afternoon
                 </h2>
                 <p className="text-xs text-stone-300 mt-1 leading-relaxed">
-                  Every South African braai host knows the pain: 14 people drop{" "}
+                  Every South African braai host knows the pain: {guests} people drop{" "}
                   <em>&ldquo;🔥 Count me in&rdquo;</em> in the WhatsApp group, you buy{" "}
                   <strong>{calc.totalMeatKg}kg of meat</strong> out of your own pocket, and 4 people flake when it rains. When you convert this calculator into a{" "}
                   <strong className="text-emerald-300">PullThru Kitty Link</strong>, friends lock in their{" "}
-                  <strong>R{perPersonZar}</strong> via Direct PayShap or Capitec PayMe with R0 Guest Fees and claim a bag of ice or garlic loaf in one 25-second tap.
+                  <strong>R{perPersonZar}</strong> via Direct PayShap or Capitec PayMe with R0 Guest Fees and claim a bag of ice or garlic loaf in one 15-second tap.
                 </p>
               </div>
             </div>
@@ -673,37 +650,23 @@ export default function BraaiCalculatorPage() {
                 )}
               </button>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={handleCopySixty60List}
-                  className="py-2.5 px-3 rounded-xl bg-teal-950/60 hover:bg-teal-900/60 border border-teal-500/40 text-teal-200 font-bold text-xs flex items-center justify-center gap-1.5 transition"
-                >
-                  {copiedSixty60 ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-teal-300" />
-                      <span className="text-teal-300">Copied Sixty60 List!</span>
-                    </>
-                  ) : (
-                    <>
-                      <ShoppingBag className="w-3.5 h-3.5 text-teal-400" />
-                      <span>🛒 Copy Sixty60 Grocery List</span>
-                    </>
-                  )}
-                </button>
-
-                <a
-                  href="https://www.sixty60.co.za"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={handleCopySixty60List}
-                  className="py-2.5 px-3 rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-300 hover:text-white font-bold text-xs flex items-center justify-center gap-1.5 transition"
-                  title="Copies list and opens Checkers Sixty60"
-                >
-                  <span>Open Sixty60 Web</span>
-                  <ExternalLink className="w-3 h-3 text-stone-400" />
-                </a>
-              </div>
+              <button
+                type="button"
+                onClick={handleCopySixty60List}
+                className="w-full py-2.5 px-3 rounded-xl bg-teal-950/60 hover:bg-teal-900/60 border border-teal-500/40 text-teal-200 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+              >
+                {copiedSixty60 ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-teal-300" />
+                    <span className="text-teal-300">Copied Grocery List!</span>
+                  </>
+                ) : (
+                  <>
+                    <ShoppingBag className="w-3.5 h-3.5 text-teal-400" />
+                    <span>🛒 Copy Butchery &amp; Grocery List</span>
+                  </>
+                )}
+              </button>
             </div>
 
             <p className="text-[11px] text-center text-stone-400 mt-3">
@@ -730,12 +693,12 @@ export default function BraaiCalculatorPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-5 text-xs text-stone-300 leading-relaxed">
             <div className="p-4 rounded-2xl bg-stone-900/60 border border-stone-800">
               <h3 className="font-extrabold text-white text-sm mb-1">
-                🥩 400g–500g Uncooked Meat per Adult
+                🥩 ~550g–560g Uncooked Meat per Adult
               </h3>
               <p>
-                For a proper Saturday afternoon braai with sides, budget{" "}
-                <strong>180g boerewors</strong>, <strong>220g lamb or pork chops</strong>, and{" "}
-                <strong>1–2 chicken sosaties</strong> per adult. For a rugby test match or premium steak feast, bump prime cuts to 300g per person.
+                For a proper Saturday afternoon braai with sides, our classic preset budgets{" "}
+                <strong>200g boerewors</strong>, <strong>220g lamb or pork chops</strong>, and{" "}
+                <strong>1–2 chicken sosaties (~140g)</strong> per adult (~558g/head total). For a rugby test match or premium steak feast, bump prime cuts to 300g per person.
               </p>
             </div>
             <div className="p-4 rounded-2xl bg-stone-900/60 border border-stone-800">
@@ -743,7 +706,7 @@ export default function BraaiCalculatorPage() {
                 🧊 1x 4kg Bag of Ice per 3 Guests
               </h3>
               <p>
-                Nothing kills a South African braai faster than warm drinks at 15:00. Budget half a bag per person for cooler boxes plus ice for glasses — and assign specific guests to claim{" "}
+                Nothing kills a South African braai faster than warm drinks at 15:00. Budget 1 bag per 3 guests for cooler boxes plus ice for glasses — and assign specific guests to claim{" "}
                 <strong>4kg Ice Bags</strong> on your PullThru Bring-&apos;n-Bak checklist so one person isn&apos;t stuck buying 6 bags at the garage.
               </p>
             </div>

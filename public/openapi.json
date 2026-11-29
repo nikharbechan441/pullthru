@@ -90,7 +90,7 @@
     "/create": {
       "get": {
         "operationId": "openPreFilledEventOrBillLinkCreator",
-        "summary": "Open the 25-second WhatsApp Event RSVP & PayShap/Capitec Kitty Creator pre-filled with price, bill, tip, or headcount",
+        "summary": "Open the 15-second WhatsApp Event RSVP & PayShap/Capitec Kitty Creator pre-filled with price, bill, tip, or headcount",
         "parameters": [
           {
             "name": "mode",

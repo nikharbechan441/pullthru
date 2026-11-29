@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title:
-    "For Venues, Clubs & Group Bookings — PullThru South Africa (R0 Cost, Zero Integration)",
+    "For Venues, Clubs & Group Bookings (R0 Cost, Zero Integration)",
   description:
     "Stop losing provisional group bookings while the organiser chases friends on WhatsApp for deposits. Give group organisers a 1-click WhatsApp collection link so they pay your full deposit faster.",
   alternates: {

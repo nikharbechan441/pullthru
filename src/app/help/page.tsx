@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import TurnstileWidget from "@/components/TurnstileWidget";
+import { useIsPlayApp } from "@/lib/playTwa";
 import {
   ShieldCheck,
   Search,
@@ -47,7 +49,7 @@ const FAQ_ITEMS = [
     category: "tickets",
     question: "4. I paid via PayShap / Capitec PayMe, or switched phones! Where is my ticket?",
     answer:
-      "Don't panic—simply open the event link again or use the '🔍 Find My Pass' tool below, and enter the WhatsApp number or name you used when locking in your spot. Your QR pass, 4-digit Gate PIN, and secret venue gate code will unlock immediately.",
+      "Don't panic—simply open the event link again or use the '🔍 Recover My Pass Now' tool above, and enter the WhatsApp number you used at checkout (plus the last 6 characters of your POP or order reference if available). Your QR pass, 4-digit Gate PIN, and secret venue gate code will unlock via a secure session once verified by the host.",
   },
   {
     category: "tickets",
@@ -63,9 +65,9 @@ const FAQ_ITEMS = [
   },
   {
     category: "hosts",
-    question: "7. How does PullThru's Pure SaaS pricing work? (Free 1–6 Spots, R29 Pro Boost, R79/mo Club Pass)",
+    question: "7. How does PullThru's Pure SaaS pricing work? (Free 1–30 Spots, R29 Pro Event Pass, R79/mo Club Pass)",
     answer:
-      "Guests always pay R0.00 in checkout fees. For Hosts: (1) Small Groups (1–6 spots, like a Padel 4-ball or intimate dinner) are 100% Free forever. (2) Squad Events (7+ spots, like 5-a-Side soccer or a Saturday Spitbraai) use a once-off R29 Pro Event Boost—or you can tick 'Bake +R2/spot into ticket price' when creating your event (e.g. R100 becomes R102) so your squad covers the R29 for you! (3) Weekly Organisers can unlock the R79/month Organiser Club Pass for unlimited Pro events and 1-Tap Weekly Clone.",
+      "Guests always pay R0.00 in checkout fees because every Rand goes directly via PayShap, Capitec PayMe, or Cash to the host. For Hosts: (1) Squad Free (1–30 spots — Padel 4-balls, 5-a-Side soccer, dinners, Saturday Braais) is R0.00 Free forever. (2) Larger Events (31–200+ spots, CSV export, ad-free walls) use a flat R29 once-off Pro Event Pass. (3) Weekly Captains can unlock the R79/month (or R790/yr) Organiser Club Pass for unlimited 31–200+ spot events and 1-Tap Weekly Clone.",
   },
   {
     category: "hosts",
@@ -82,10 +84,12 @@ const FAQ_ITEMS = [
 ];
 
 export default function BuyerProtectionAndHelpPage() {
+  const isPlayApp = useIsPlayApp();
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [eventInput, setEventInput] = useState("");
   const [lookupWhatsapp, setLookupWhatsapp] = useState("");
-  const [lookupName, setLookupName] = useState("");
+  const [lookupPopRef, setLookupPopRef] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
   const [lookingUp, setLookingUp] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [recoveredPassUrl, setRecoveredPassUrl] = useState<string | null>(null);
@@ -106,6 +110,10 @@ export default function BuyerProtectionAndHelpPage() {
       setLookupError("Please enter the event link or slug (e.g. thursday-fives-sandton).");
       return;
     }
+    if (!lookupWhatsapp.trim()) {
+      setLookupError("Please enter the WhatsApp number you used when locking your spot.");
+      return;
+    }
     setLookingUp(true);
     setLookupError(null);
     setRecoveredPassUrl(null);
@@ -117,7 +125,8 @@ export default function BuyerProtectionAndHelpPage() {
           action: "recover_pass",
           slug,
           whatsappNumber: lookupWhatsapp.trim(),
-          guestName: lookupName.trim(),
+          popRefLast6: lookupPopRef.trim() || undefined,
+          turnstileToken: turnstileToken || undefined,
         }),
       });
       const data = await res.json();
@@ -125,11 +134,10 @@ export default function BuyerProtectionAndHelpPage() {
         throw new Error(data?.error || "Could not find a matching pass on that event.");
       }
       if (data?.rsvp?.id && typeof window !== "undefined") {
-        localStorage.setItem(`pullthru_rsvpid_${slug}`, data.rsvp.id);
-        if (data.rsvp.swap_token) {
-          const tokens = JSON.parse(localStorage.getItem("pullthru_swap_tokens") || "{}");
-          tokens[data.rsvp.id] = data.rsvp.swap_token;
-          localStorage.setItem("pullthru_swap_tokens", JSON.stringify(tokens));
+        try {
+          localStorage.setItem(`pullthru_rsvpid_${slug}`, data.rsvp.id);
+        } catch {
+          // Ignore storage errors in restricted browsers
         }
       }
       setRecoveredGuestName(data?.rsvp?.guest_name || "Guest");
@@ -142,7 +150,9 @@ export default function BuyerProtectionAndHelpPage() {
   };
 
   const visibleFaqs = FAQ_ITEMS.filter(
-    (item) => selectedCategory === "all" || item.category === selectedCategory
+    (item) =>
+      (selectedCategory === "all" || item.category === selectedCategory) &&
+      !(isPlayApp && item.question.startsWith("7."))
   );
 
   const helpFaqJsonLd = {
@@ -166,30 +176,34 @@ export default function BuyerProtectionAndHelpPage() {
       />
       <Navbar />
 
-      <main className="mx-auto max-w-6xl px-5 pt-6 sm:px-8 space-y-8">
+      <main className={`mx-auto max-w-6xl px-4 sm:px-8 ${isPlayApp ? "pt-3 space-y-4" : "pt-6 space-y-8"}`}>
         {/* Hero Protection Banner */}
-        <section className="rounded-3xl border border-[#E6E2D8] bg-white p-6 sm:p-8 shadow-xs">
+        <section className={`rounded-3xl border border-[#E6E2D8] bg-white ${isPlayApp ? "p-4" : "p-6 sm:p-8"} shadow-xs`}>
           <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#007749] px-3 py-1 text-white">
               <ShieldCheck className="h-3.5 w-3.5" />
               <span>PullThru Mzansi Trust &amp; Safety Shield</span>
             </span>
-            <span className="rounded-full border border-[#E6E2D8] bg-[#FAF8F5] px-3 py-1 text-[#0F172A]">
-              Anti-Scam Escrow Hold
-            </span>
-            <span className="rounded-full border border-[#E6E2D8] bg-[#FAF8F5] px-3 py-1 text-[#0F172A]">
-              Self-Serve Ticket Lookup
-            </span>
-            <span className="rounded-full border border-[#E6E2D8] bg-[#FAF8F5] px-3 py-1 text-[#0F172A]">
-              CPA s17 Refunds
-            </span>
+            {!isPlayApp && (
+              <>
+                <span className="rounded-full border border-[#E6E2D8] bg-[#FAF8F5] px-3 py-1 text-[#0F172A]">
+                  Anti-Scam Crowd Freeze
+                </span>
+                <span className="rounded-full border border-[#E6E2D8] bg-[#FAF8F5] px-3 py-1 text-[#0F172A]">
+                  Self-Serve Ticket Lookup
+                </span>
+                <span className="rounded-full border border-[#E6E2D8] bg-[#FAF8F5] px-3 py-1 text-[#0F172A]">
+                  CPA s17 Refunds
+                </span>
+              </>
+            )}
           </div>
 
-          <h1 className="font-display mt-4 text-2xl sm:text-4xl font-black tracking-tight text-[#0F172A]">
+          <h1 className={`font-display ${isPlayApp ? "mt-2.5 text-lg sm:text-3xl" : "mt-4 text-2xl sm:text-4xl"} font-black tracking-tight text-[#0F172A]`}>
             Customer Protection, Refunds &amp; How-To Center
           </h1>
-          <p className="mt-2.5 max-w-3xl text-sm sm:text-base text-[#475569] leading-relaxed">
-            Built for real South African groups—from Thursday 5-a-side and Padel to Spitbraais and Baby Showers. Here is how PullThru protects your money if a host disappears, how to recover a lost pass in 5 seconds, and how refunds &amp; spot-swaps work.
+          <p className={`mt-2 max-w-3xl ${isPlayApp ? "text-xs" : "text-sm sm:text-base"} text-[#475569] leading-relaxed`}>
+            Built for real South African groups—from Thursday 5-a-side and Padel to Spitbraais and Baby Showers. Here is how PullThru verifies POPs, prevents fake slips, and flags disputed events, how to recover a lost pass in 5 seconds, and how refunds &amp; spot-swaps work.
           </p>
 
           {/* 4 Pillar Cards */}
@@ -259,7 +273,7 @@ export default function BuyerProtectionAndHelpPage() {
                 🔍 Lost Your Ticket or Switched Phones?
               </h2>
               <p className="mt-2 text-xs sm:text-sm text-[#475569] leading-relaxed">
-                If your network dropped after approving Capitec Pay or you opened the link in a new browser, enter the event link/slug and your WhatsApp number below to unlock your pass, QR code, and secret gate PIN immediately.
+                If your network dropped after approving Capitec PayMe or you opened the link in a new browser, enter the event link/slug and your WhatsApp number below to unlock your pass, QR code, and secret gate PIN immediately.
               </p>
             </div>
 
@@ -283,11 +297,13 @@ export default function BuyerProtectionAndHelpPage() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-bold text-[#0F172A]">
-                      2. WhatsApp Number Used
+                    <label htmlFor="recover-whatsapp-input" className="mb-1 block text-xs font-bold text-[#0F172A]">
+                      2. WhatsApp Number Used *
                     </label>
                     <input
+                      id="recover-whatsapp-input"
                       type="tel"
+                      required
                       value={lookupWhatsapp}
                       onChange={(e) => setLookupWhatsapp(e.target.value)}
                       placeholder="e.g. 082 123 4567"
@@ -295,14 +311,16 @@ export default function BuyerProtectionAndHelpPage() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-bold text-[#0F172A]">
-                      3. Or Name on Wall
+                    <label htmlFor="recover-pop-ref-input" className="mb-1 block text-xs font-bold text-[#0F172A]">
+                      3. POP / Ref Last 6 Chars (Optional)
                     </label>
                     <input
+                      id="recover-pop-ref-input"
                       type="text"
-                      value={lookupName}
-                      onChange={(e) => setLookupName(e.target.value)}
-                      placeholder="e.g. Thabo M"
+                      maxLength={24}
+                      value={lookupPopRef}
+                      onChange={(e) => setLookupPopRef(e.target.value)}
+                      placeholder="e.g. A1B2C3"
                       className="w-full rounded-xl border border-[#E6E2D8] bg-white px-3 py-2 text-xs sm:text-sm text-[#0F172A] focus:border-[#007749] focus:outline-none"
                     />
                   </div>
@@ -328,6 +346,8 @@ export default function BuyerProtectionAndHelpPage() {
                     </Link>
                   </div>
                 )}
+
+                <TurnstileWidget action="recover_pass" onToken={setTurnstileToken} />
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <span className="text-[11px] text-[#475569]">
@@ -366,7 +386,7 @@ export default function BuyerProtectionAndHelpPage() {
                       : "border border-[#E6E2D8] bg-white text-[#475569] hover:text-[#0F172A]"
                   }`}
                 >
-                  {cat.label}
+                  {isPlayApp && cat.id === "hosts" ? "👑 Host Shortfalls & Tools" : cat.label}
                 </button>
               ))}
             </div>
@@ -398,7 +418,7 @@ export default function BuyerProtectionAndHelpPage() {
               Still need help with an event, refund reference, or POPIA request?
             </h3>
             <p className="mt-1 text-xs sm:text-sm text-[#475569]">
-              Read our full SARB, SARS s54, CPA s17/s49 &amp; Liquor Act statutory disclosures or email{" "}
+              Read our full SARB, SARS, CPA s17/s49 &amp; POPIA statutory disclosures or email{" "}
               <span className="font-mono font-bold text-[#007749]">support@pullthru.co.za</span>.
             </p>
           </div>
