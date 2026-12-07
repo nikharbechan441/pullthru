@@ -1,5 +1,7 @@
 # PullThru — South African Group Event RSVP & Payment-Split Platform
 
+![PullThru Preview](playstore-submission/v1.3.0-upload/screenshots/v130-feature-graphic-1024x500.png)
+
 **Live Platform:** [https://pullthru.co.za](https://pullthru.co.za) · **Android Package:** `com.pullthru.za` (Capacitor)
 
 PullThru is a full-stack Next.js and Cloudflare Workers web & mobile application built for South African group events (braais, 5-a-side football, padel, group gift pots, and social events). Hosts create an event roll-call in seconds, accept direct PayShap or card/EFT checkouts, automatically parse and verify Proof-of-Payment (POP) receipts/SMS notifications across major South African banks, and calculate fair cost splits with server-side financial integrity.
